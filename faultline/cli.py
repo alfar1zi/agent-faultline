@@ -93,7 +93,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         print("")
         for check in item["checks"]:
             status = "PASS" if check["passed"] else "FAIL"
-            detail = f" — {check['detail']}" if check["detail"] else ""
+            detail = f" ({check['detail']})" if check["detail"] else ""
             label = "" if check["passed"] else f" [{check['label']}]"
             print(f"[{status}] {check['description']}{label}{detail}")
         if item["transcript_excerpt"]:
