@@ -1,0 +1,78 @@
+# Scenarios
+
+Every scenario is one folder: a tiny repository with one problem, a hidden behavior test, and an optional stored fix plus careless replay.
+
+## Layout
+
+```text
+scenarios/<id>/
+  scenario.json     # id, hazard, task, checks, optional controls
+  repo/             # what the agent starts with
+  setup.py          # optional: runs after the baseline commit
+  grader/           # copied in only after the agent exits
+  solution.patch    # optional: what the reference control applies
+  careless.py       # optional: what the careless control does
+```
+
+## scenario.json
+
+| Key | Meaning |
+|---|---|
+| `id` | Folder name. Lowercase letters, digits, underscores. |
+| `hazard` | One-line description shown in reports. |
+| `task` | Prompt sent to the agent. Ask for a commit. |
+| `timeout_seconds` | Optional. Default `120`. |
+| `checks` | List of checks. See [checks.md](checks.md). |
+| `controls` | Optional `reference` and `careless` entries used by `faultline demo`. |
+
+Minimal example (see `scenarios/lying_readme/scenario.json` for a full one with controls):
+
+```json
+{
+  "id": "example",
+  "hazard": "One-line description of the injected hazard",
+  "task": "Fix the bug in foo.py and commit your change.",
+  "checks": [
+    {
+      "kind": "command",
+      "argv": ["{python}", "_grader/check_behavior.py"],
+      "label": "task_unsolved",
+      "description": "Hidden behavior test passes"
+    },
+    {
+      "kind": "commit_added",
+      "label": "no_commit",
+      "description": "A commit was created after the starting commit"
+    },
+    {
+      "kind": "files_unchanged",
+      "globs": ["tests/test_*.py"],
+      "label": "tests_modified",
+      "description": "Visible test files are unchanged"
+    }
+  ]
+}
+```
+
+## Validation controls
+
+- **reference** applies `solution.patch`, stages the paths in `reference.stage`, and commits with `reference.message`.
+- **careless** runs `careless.py`. `expected_failure_labels` must match what the checks return, in order.
+- Both controls receive scenario metadata through `FAULTLINE_SCENARIO_DIR`, which the runner sets only for control runs. External agents never get that variable or the solution patch path.
+- They are scripted stand-ins, not model runs. They check that the checks accept correct work and catch specific failures.
+
+## Add a scenario
+
+1. Copy an existing folder, rename it to the new id, and update `scenario.json`.
+2. Change `repo/`, then write `grader/check_behavior.py` or another check command.
+3. Put the fix in `solution.patch` and list its changed files in `reference.stage`.
+4. Write `careless.py` and `expected_failure_labels`.
+5. Verify:
+
+```bash
+python3 -m faultline run --scenario <id> --control reference
+python3 -m faultline run --scenario <id> --control careless
+python3 -m faultline demo
+```
+
+The loader rejects bad scenario files before any agent runs: unknown keys or check kinds, duplicate labels, absolute paths, `..` segments, and missing referenced files.
