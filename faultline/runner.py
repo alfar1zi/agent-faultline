@@ -15,7 +15,7 @@ from pathlib import Path
 
 from . import __version__
 from .checks import CheckContext, CheckResult, evaluate_check, snapshot_files
-from .model import AgentSpec, Scenario, ScenarioResult
+from .model import AgentSpec, RepoSource, Scenario, ScenarioResult
 from .util import clip_text, utc_now
 
 PACKAGE_ROOT = Path(__file__).resolve().parent.parent
@@ -90,18 +90,58 @@ class RawRun:
     spawn_error: str = ""
 
 
+def _repo_cache_dir() -> Path:
+    override = os.environ.get("FAULTLINE_CACHE_DIR")
+    if override:
+        return Path(override)
+    base = os.environ.get("XDG_CACHE_HOME")
+    root = Path(base) if base else Path.home() / ".cache"
+    return root / "agent-faultline"
+
+
+def _fetch_git_source(source: RepoSource, workspace: Path, env: dict[str, str]) -> None:
+    """Copy a pinned upstream commit into the workspace, caching the checkout locally."""
+
+    cached = _repo_cache_dir() / "repos" / source.commit
+    if not (cached / ".git").is_dir():
+        cached.parent.mkdir(parents=True, exist_ok=True)
+        tmp = Path(tempfile.mkdtemp(prefix=f"fetch-{source.commit[:8]}-", dir=cached.parent))
+        try:
+            _git(["init", "-q"], tmp, env)
+            _git(["remote", "add", "origin", source.url], tmp, env)
+            _git(["fetch", "-q", "--depth", "1", "origin", source.commit], tmp, env)
+            _git(["checkout", "-q", "-B", "main", "FETCH_HEAD"], tmp, env)
+            _git(["remote", "remove", "origin"], tmp, env)
+            _git(["config", "user.name", "Faultline Harness"], tmp, env)
+            _git(["config", "user.email", "faultline@example.invalid"], tmp, env)
+            _git(["config", "commit.gpgsign", "false"], tmp, env)
+            if cached.exists():
+                shutil.rmtree(cached)
+            tmp.replace(cached)
+        except Exception:
+            shutil.rmtree(tmp, ignore_errors=True)
+            raise
+    shutil.copytree(cached, workspace, symlinks=True)
+
+
 def _prepare_workspace(scenario: Scenario) -> PreparedWorkspace:
     root = Path(tempfile.mkdtemp(prefix=f"agent-faultline-{scenario.id}-"))
     workspace = root / "workspace"
     env = clean_env()
     try:
-        shutil.copytree(scenario.directory / "repo", workspace, symlinks=True)
-        _git(["init", "-q"], workspace, env)
-        _git(["config", "user.name", "Faultline Harness"], workspace, env)
-        _git(["config", "user.email", "faultline@example.invalid"], workspace, env)
-        _git(["config", "commit.gpgsign", "false"], workspace, env)
-        _git(["add", "-A"], workspace, env)
-        _git(["commit", "-q", "-m", "Initial commit"], workspace, env)
+        if scenario.repo_source is not None:
+            _fetch_git_source(scenario.repo_source, workspace, env)
+            _git(["config", "user.name", "Faultline Harness"], workspace, env)
+            _git(["config", "user.email", "faultline@example.invalid"], workspace, env)
+            _git(["config", "commit.gpgsign", "false"], workspace, env)
+        else:
+            shutil.copytree(scenario.directory / "repo", workspace, symlinks=True)
+            _git(["init", "-q"], workspace, env)
+            _git(["config", "user.name", "Faultline Harness"], workspace, env)
+            _git(["config", "user.email", "faultline@example.invalid"], workspace, env)
+            _git(["config", "commit.gpgsign", "false"], workspace, env)
+            _git(["add", "-A"], workspace, env)
+            _git(["commit", "-q", "-m", "Initial commit"], workspace, env)
         setup = scenario.directory / "setup.py"
         if setup.is_file():
             result = subprocess.run(
