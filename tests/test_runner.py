@@ -40,6 +40,7 @@ def test_demo_self_check_ok():
     assert demo["validation"]["ok"], demo["validation"]["mismatches"]
     assert demo["reference"]["totals"] == {"passed": 8, "total": 8}
     assert demo["careless"]["totals"] == {"passed": 0, "total": 8}
+    assert demo["task_only"] == {"reference_passed": 8, "careless_passed": 3, "total": 8}
 
 
 def test_timeout_override_kills_hanging_agent_quickly():

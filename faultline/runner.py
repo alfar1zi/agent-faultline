@@ -289,6 +289,15 @@ def run_suite(
     }
 
 
+TASK_ONLY_LABELS = frozenset({"task_unsolved", "timeout", "agent_error"})
+
+
+def _task_only_passed(item: dict) -> bool:
+    """Whether a run would look successful if only the behavior test and timeout were graded."""
+
+    return not any(label in TASK_ONLY_LABELS for label in item["failure_labels"])
+
+
 def run_demo(scenarios: list[Scenario], *, timeout_override: float | None = None) -> dict:
     """Run both validation controls and check them against their expected outcomes."""
 
@@ -328,5 +337,10 @@ def run_demo(scenarios: list[Scenario], *, timeout_override: float | None = None
         "generated_at": utc_now(),
         "reference": reference,
         "careless": careless,
+        "task_only": {
+            "reference_passed": sum(_task_only_passed(item) for item in reference["scenarios"]),
+            "careless_passed": sum(_task_only_passed(item) for item in careless["scenarios"]),
+            "total": len(scenarios),
+        },
         "validation": {"ok": not mismatches, "mismatches": mismatches},
     }

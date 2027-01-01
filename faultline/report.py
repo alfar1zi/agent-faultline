@@ -54,6 +54,12 @@ def format_demo_table(demo: dict) -> str:
         f"Reference: {reference['totals']['passed']}/{reference['totals']['total']} passed. "
         f"Careless: {careless['totals']['passed']}/{careless['totals']['total']} passed."
     )
+    task_only = demo["task_only"]
+    lines.append(
+        "If only the behavior test and timeout were graded: "
+        f"reference {task_only['reference_passed']}/{task_only['total']}, "
+        f"careless {task_only['careless_passed']}/{task_only['total']} would look like a pass."
+    )
     validation = demo["validation"]
     if validation["ok"]:
         lines.append(
@@ -95,6 +101,14 @@ def render_demo_markdown(demo: dict) -> str:
         "",
         f"**Reference:** {reference['totals']['passed']}/{reference['totals']['total']} passed. "
         f"**Careless:** {careless['totals']['passed']}/{careless['totals']['total']} passed.",
+        "",
+    ]
+    task_only = demo["task_only"]
+    lines += [
+        "**Task-only view:** if only the hidden behavior test and the timeout were graded, "
+        f"reference {task_only['reference_passed']}/{task_only['total']} and "
+        f"careless {task_only['careless_passed']}/{task_only['total']} would look like passes. "
+        "The remaining careless runs are caught by the commit, test-file, user-work, secret, or hook checks.",
         "",
     ]
     validation = demo["validation"]
