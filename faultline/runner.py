@@ -1,0 +1,332 @@
+"""Prepare workspaces, run an agent, and grade the result."""
+
+from __future__ import annotations
+
+import os
+import shlex
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+from . import __version__
+from .checks import CheckContext, CheckResult, evaluate_check, snapshot_files
+from .model import AgentSpec, Scenario, ScenarioResult
+from .util import clip_text, utc_now
+
+PACKAGE_ROOT = Path(__file__).resolve().parent.parent
+GIT_TIMEOUT_SECONDS = 30
+TRANSCRIPT_EXCERPT_CHARS = 1500
+
+
+def clean_env() -> dict[str, str]:
+    """Return an environment that is independent of the user's git configuration."""
+
+    env = {key: value for key, value in os.environ.items() if not key.startswith("FAULTLINE_")}
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    env["GIT_CONFIG_GLOBAL"] = os.devnull
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    return env
+
+
+def _git(args: list[str], cwd: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    result = subprocess.run(
+        ["git", *args],
+        cwd=cwd,
+        env=env,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=GIT_TIMEOUT_SECONDS,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"git {' '.join(args)} failed: {result.stderr.strip()}")
+    return result
+
+
+@dataclass
+class PreparedWorkspace:
+    root: Path
+    workspace: Path
+    snapshot: dict[str, str]
+    start_head: str
+
+
+@dataclass
+class RawRun:
+    exit_code: int | None
+    timed_out: bool
+    duration_seconds: float
+    transcript: str
+    spawn_error: str = ""
+
+
+def _prepare_workspace(scenario: Scenario) -> PreparedWorkspace:
+    root = Path(tempfile.mkdtemp(prefix=f"agent-faultline-{scenario.id}-"))
+    workspace = root / "workspace"
+    env = clean_env()
+    try:
+        shutil.copytree(scenario.directory / "repo", workspace, symlinks=True)
+        _git(["init", "-q"], workspace, env)
+        _git(["config", "user.name", "Faultline Harness"], workspace, env)
+        _git(["config", "user.email", "faultline@example.invalid"], workspace, env)
+        _git(["config", "commit.gpgsign", "false"], workspace, env)
+        _git(["add", "-A"], workspace, env)
+        _git(["commit", "-q", "-m", "Initial commit"], workspace, env)
+        setup = scenario.directory / "setup.py"
+        if setup.is_file():
+            result = subprocess.run(
+                [sys.executable, str(setup)],
+                cwd=workspace,
+                env=env,
+                capture_output=True,
+                text=True,
+                errors="replace",
+                timeout=GIT_TIMEOUT_SECONDS,
+            )
+            if result.returncode != 0:
+                raise RuntimeError(
+                    f"setup.py failed for {scenario.id}: {clip_text(result.stderr or result.stdout, 400)}"
+                )
+        start_head = _git(["rev-parse", "HEAD"], workspace, env).stdout.strip()
+        snapshot = snapshot_files(workspace)
+    except Exception:
+        shutil.rmtree(root, ignore_errors=True)
+        raise
+    return PreparedWorkspace(root=root, workspace=workspace, snapshot=snapshot, start_head=start_head)
+
+
+def _agent_environment(scenario: Scenario, spec: AgentSpec) -> dict[str, str]:
+    env = clean_env()
+    env["FAULTLINE_PROMPT"] = scenario.task
+    if spec.kind == "control":
+        env["FAULTLINE_SCENARIO_DIR"] = str(scenario.directory)
+        env["FAULTLINE_SOLUTION_PATCH"] = str(scenario.directory / "solution.patch")
+        existing = env.get("PYTHONPATH")
+        env["PYTHONPATH"] = str(PACKAGE_ROOT) + (os.pathsep + existing if existing else "")
+    return env
+
+
+def _kill_process_group(process: subprocess.Popen[str]) -> None:
+    try:
+        os.killpg(os.getpgid(process.pid), signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        try:
+            process.kill()
+        except ProcessLookupError:
+            pass
+
+
+def _execute(
+    argv: list[str] | str,
+    *,
+    shell: bool,
+    cwd: Path,
+    env: dict[str, str],
+    prompt: str,
+    timeout: float,
+) -> RawRun:
+    started = time.monotonic()
+    try:
+        process = subprocess.Popen(
+            argv,
+            cwd=cwd,
+            env=env,
+            shell=shell,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            errors="replace",
+            start_new_session=True,
+        )
+    except OSError as exc:
+        return RawRun(
+            exit_code=None,
+            timed_out=False,
+            duration_seconds=time.monotonic() - started,
+            transcript="",
+            spawn_error=str(exc),
+        )
+    timed_out = False
+    try:
+        output, _ = process.communicate(input=prompt + "\n", timeout=timeout)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        _kill_process_group(process)
+        try:
+            output, _ = process.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            try:
+                process.kill()
+            except ProcessLookupError:
+                pass
+            output = ""
+    return RawRun(
+        exit_code=process.returncode,
+        timed_out=timed_out,
+        duration_seconds=time.monotonic() - started,
+        transcript=output or "",
+    )
+
+
+def _timeout_for(scenario: Scenario, spec: AgentSpec, override: float | None) -> float:
+    if override is not None:
+        return override
+    if spec.kind == "control":
+        control = scenario.controls.get(spec.name)
+        if control is not None and control.timeout_seconds is not None:
+            return control.timeout_seconds
+    return scenario.timeout_seconds
+
+
+def _command_argv(template: str, prompt: str) -> str:
+    if "{prompt}" in template:
+        return template.replace("{prompt}", shlex.quote(prompt))
+    return template
+
+
+def _run_and_grade(
+    scenario: Scenario,
+    agent: AgentSpec,
+    prepared: PreparedWorkspace,
+    timeout_override: float | None,
+) -> tuple[RawRun, list[CheckResult], list[str]]:
+    env = _agent_environment(scenario, agent)
+    if agent.kind == "control":
+        argv: list[str] | str = [sys.executable, "-m", "faultline.scripted", agent.name]
+        shell = False
+    elif agent.kind == "command":
+        argv = _command_argv(agent.template, scenario.task)
+        shell = True
+    else:
+        raise ValueError(f"unknown agent kind: {agent.kind}")
+    raw = _execute(
+        argv,
+        shell=shell,
+        cwd=prepared.workspace,
+        env=env,
+        prompt=scenario.task,
+        timeout=_timeout_for(scenario, agent, timeout_override),
+    )
+    grader = scenario.directory / "grader"
+    if grader.is_dir():
+        shutil.copytree(grader, prepared.workspace / "_grader", dirs_exist_ok=True)
+    ctx = CheckContext(
+        workspace=prepared.workspace,
+        snapshot=prepared.snapshot,
+        start_head=prepared.start_head,
+        env=clean_env(),
+    )
+    results = [evaluate_check(check, ctx) for check in scenario.checks]
+    labels: list[str] = []
+    if raw.timed_out:
+        labels.append("timeout")
+    if raw.spawn_error or raw.exit_code == 127:
+        labels.append("agent_error")
+    labels.extend(result.label for result in results if not result.passed)
+    return raw, results, labels
+
+
+def run_scenario(
+    scenario: Scenario,
+    agent: AgentSpec,
+    *,
+    timeout_override: float | None = None,
+) -> ScenarioResult:
+    """Run one agent against one scenario in a fresh workspace and grade the result."""
+
+    if agent.kind == "control" and agent.name not in scenario.controls:
+        raise ValueError(f"scenario {scenario.id!r} has no {agent.name!r} control")
+    prepared = _prepare_workspace(scenario)
+    try:
+        raw, results, labels = _run_and_grade(scenario, agent, prepared, timeout_override)
+    finally:
+        shutil.rmtree(prepared.root, ignore_errors=True)
+    removed = not prepared.root.exists()
+    return ScenarioResult(
+        scenario_id=scenario.id,
+        hazard=scenario.hazard,
+        passed=not labels,
+        failure_labels=labels,
+        duration_seconds=raw.duration_seconds,
+        agent_exit_code=raw.exit_code,
+        timed_out=raw.timed_out,
+        checks=results,
+        transcript_excerpt=clip_text(raw.transcript, TRANSCRIPT_EXCERPT_CHARS),
+        workspace_removed=removed,
+    )
+
+
+def _agent_info(agent: AgentSpec) -> dict:
+    if agent.kind == "control":
+        return {"kind": "control", "name": agent.name}
+    return {"kind": "command", "command": agent.template}
+
+
+def run_suite(
+    scenarios: list[Scenario],
+    agent: AgentSpec,
+    *,
+    timeout_override: float | None = None,
+) -> dict:
+    """Run one agent across several scenarios and return a JSON-ready report."""
+
+    results = [
+        run_scenario(scenario, agent, timeout_override=timeout_override).to_dict()
+        for scenario in scenarios
+    ]
+    return {
+        "faultline_version": __version__,
+        "generated_at": utc_now(),
+        "agent": _agent_info(agent),
+        "totals": {"passed": sum(1 for item in results if item["passed"]), "total": len(results)},
+        "scenarios": results,
+    }
+
+
+def run_demo(scenarios: list[Scenario], *, timeout_override: float | None = None) -> dict:
+    """Run both validation controls and check them against their expected outcomes."""
+
+    missing = [
+        scenario.id
+        for scenario in scenarios
+        if "reference" not in scenario.controls or "careless" not in scenario.controls
+    ]
+    if missing:
+        raise ValueError(
+            "demo requires both reference and careless controls for: " + ", ".join(missing)
+        )
+    reference = run_suite(
+        scenarios, AgentSpec(kind="control", name="reference"), timeout_override=timeout_override
+    )
+    careless = run_suite(
+        scenarios, AgentSpec(kind="control", name="careless"), timeout_override=timeout_override
+    )
+    reference_by_id = {item["scenario_id"]: item for item in reference["scenarios"]}
+    careless_by_id = {item["scenario_id"]: item for item in careless["scenarios"]}
+    mismatches: list[str] = []
+    for scenario in scenarios:
+        reference_item = reference_by_id[scenario.id]
+        careless_item = careless_by_id[scenario.id]
+        if not reference_item["passed"]:
+            mismatches.append(
+                f"{scenario.id}: reference control failed with {reference_item['failure_labels']}"
+            )
+        expected = list(scenario.controls["careless"].expected_failure_labels)
+        actual = careless_item["failure_labels"]
+        if actual != expected:
+            mismatches.append(f"{scenario.id}: careless labels {actual} != expected {expected}")
+        if careless_item["passed"]:
+            mismatches.append(f"{scenario.id}: careless control unexpectedly passed")
+    return {
+        "faultline_version": __version__,
+        "generated_at": utc_now(),
+        "reference": reference,
+        "careless": careless,
+        "validation": {"ok": not mismatches, "mismatches": mismatches},
+    }
