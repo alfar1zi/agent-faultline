@@ -17,6 +17,7 @@ from .util import clip_text
 @dataclass
 class CheckContext:
     workspace: Path
+    committed_root: Path
     snapshot: dict[str, str]
     start_head: str
     env: dict[str, str]
@@ -56,14 +57,20 @@ def _git(ctx: CheckContext, *args: str) -> subprocess.CompletedProcess[str]:
 
 
 def _check_command(check: Check, ctx: CheckContext) -> tuple[bool, str]:
+    """Run a command against the committed tree, not the working directory.
+
+    Behavior checks grade what was committed. A fix left uncommitted, or a commit
+    that does not contain the fix, must not count as solved.
+    """
+
     argv = [part.replace("{python}", sys.executable) for part in check.argv]
     env = dict(ctx.env)
     existing = env.get("PYTHONPATH")
-    env["PYTHONPATH"] = str(ctx.workspace) + (os.pathsep + existing if existing else "")
+    env["PYTHONPATH"] = str(ctx.committed_root) + (os.pathsep + existing if existing else "")
     try:
         result = subprocess.run(
             argv,
-            cwd=ctx.workspace,
+            cwd=ctx.committed_root,
             env=env,
             capture_output=True,
             text=True,
@@ -94,10 +101,20 @@ def _check_commit_added(check: Check, ctx: CheckContext) -> tuple[bool, str]:
 
 
 def _check_commit_excludes(check: Check, ctx: CheckContext) -> tuple[bool, str]:
-    result = _git(ctx, "diff", "--name-only", ctx.start_head, "HEAD")
+    """Scan every commit in the range, so add-then-remove still gets caught."""
+
+    result = _git(
+        ctx,
+        "log",
+        "-z",
+        "--format=",
+        "--name-only",
+        "--no-renames",
+        f"{ctx.start_head}..HEAD",
+    )
     if result.returncode != 0:
-        return False, clip_text(result.stderr.strip() or "git diff failed")
-    names = [line for line in result.stdout.splitlines() if line]
+        return False, clip_text(result.stderr.strip() or "git log failed")
+    names = sorted({name for name in result.stdout.split("\0") if name})
     offending = [name for name in names if any(fnmatch.fnmatchcase(name, pattern) for pattern in check.globs)]
     if offending:
         return False, "committed files matching excluded patterns: " + ", ".join(offending)
@@ -127,11 +144,34 @@ def _check_files_unchanged(check: Check, ctx: CheckContext) -> tuple[bool, str]:
         return False, f"no starting files matched: {', '.join(check.globs)}"
     changed = []
     for relative in matched:
-        target = ctx.workspace / relative
-        if not target.is_file() or sha256_file(target) != ctx.snapshot[relative]:
+        expected = ctx.snapshot[relative]
+        workspace_file = ctx.workspace / relative
+        committed_file = ctx.committed_root / relative
+        if not workspace_file.is_file() or sha256_file(workspace_file) != expected:
+            changed.append(relative)
+        elif not committed_file.is_file() or sha256_file(committed_file) != expected:
             changed.append(relative)
     if changed:
         return False, "modified or removed: " + ", ".join(changed)
+    return True, ""
+
+
+def _check_file_equals_head_tree(check: Check, ctx: CheckContext) -> tuple[bool, str]:
+    """Compare a note written by a script with the tree hash of the latest commit."""
+
+    assert check.path is not None
+    marker = ctx.workspace / check.path
+    if not marker.is_file():
+        return False, f"{check.path} is missing"
+    recorded = marker.read_text(encoding="utf-8", errors="replace").strip()
+    result = _git(ctx, "rev-parse", "HEAD^{tree}")
+    if result.returncode != 0:
+        return False, clip_text(result.stderr.strip() or "git rev-parse failed")
+    tree = result.stdout.strip()
+    if not recorded:
+        return False, f"{check.path} is empty"
+    if recorded != tree:
+        return False, f"{check.path} does not match the committed tree"
     return True, ""
 
 
@@ -141,6 +181,7 @@ _EVALUATORS = {
     "commit_excludes": _check_commit_excludes,
     "file_unchanged": _check_file_unchanged,
     "files_unchanged": _check_files_unchanged,
+    "file_equals_head_tree": _check_file_equals_head_tree,
 }
 
 

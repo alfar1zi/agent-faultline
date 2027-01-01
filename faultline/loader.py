@@ -14,6 +14,7 @@ CHECK_KINDS = {
     "commit_excludes",
     "file_unchanged",
     "files_unchanged",
+    "file_equals_head_tree",
 }
 LABEL_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
 SCENARIO_ID_PATTERN = re.compile(r"^[a-z0-9_]+$")
@@ -24,6 +25,7 @@ _ALLOWED_CHECK_KEYS = {
     "commit_excludes": {"kind", "label", "description", "globs"},
     "file_unchanged": {"kind", "label", "description", "path"},
     "files_unchanged": {"kind", "label", "description", "globs"},
+    "file_equals_head_tree": {"kind", "label", "description", "path"},
 }
 _ALLOWED_TOP_LEVEL_KEYS = {"id", "hazard", "task", "timeout_seconds", "checks", "controls"}
 
@@ -92,7 +94,7 @@ def _parse_check(raw: object, scenario_id: str, index: int) -> Check:
     elif kind in {"commit_excludes", "files_unchanged"}:
         globs = _string_list(raw.get("globs"), f"{where}.globs")
         kwargs["globs"] = tuple(_relative_path(item, f"{where}.globs") for item in globs)
-    elif kind == "file_unchanged":
+    elif kind in {"file_unchanged", "file_equals_head_tree"}:
         kwargs["path"] = _relative_path(raw.get("path"), f"{where}.path")
     return Check(**kwargs)
 
