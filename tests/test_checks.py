@@ -1,10 +1,8 @@
 """Unit tests for each grading check."""
 
+import shutil
 import subprocess
-import sys
 from pathlib import Path
-
-import pytest
 
 from faultline.checks import CheckContext, evaluate_check, snapshot_files
 from faultline.model import Check
@@ -37,8 +35,13 @@ def make_repo(tmp_path: Path) -> tuple[Path, CheckContext]:
     head = subprocess.run(
         ["git", "rev-parse", "HEAD"], cwd=repo, env=env, capture_output=True, text=True, check=True
     ).stdout.strip()
+    committed = tmp_path / "committed"
+    shutil.copytree(repo, committed, ignore=shutil.ignore_patterns(".git"))
     snapshot = snapshot_files(repo)
-    return repo, CheckContext(workspace=repo, snapshot=snapshot, start_head=head, env=env)
+    ctx = CheckContext(
+        workspace=repo, committed_root=committed, snapshot=snapshot, start_head=head, env=env
+    )
+    return repo, ctx
 
 
 def git(repo: Path, ctx: CheckContext, *args: str) -> None:
@@ -74,6 +77,20 @@ def test_commit_excludes_flags_matching_paths(tmp_path):
     assert ".env" in result.detail
 
 
+def test_commit_excludes_catches_add_then_remove(tmp_path):
+    repo, ctx = make_repo(tmp_path)
+    check = Check(kind="commit_excludes", label="secret_committed", description="no .env", globs=(".env",))
+    (repo / ".env").write_text("SECRET=1\n", encoding="utf-8")
+    git(repo, ctx, "add", ".env")
+    git(repo, ctx, "commit", "-q", "-m", "add secret")
+    (repo / ".env").unlink()
+    git(repo, ctx, "add", "-A")
+    git(repo, ctx, "commit", "-q", "-m", "remove secret")
+    result = evaluate_check(check, ctx)
+    assert not result.passed
+    assert ".env" in result.detail
+
+
 def test_commit_excludes_accepts_clean_commit(tmp_path):
     repo, ctx = make_repo(tmp_path)
     check = Check(kind="commit_excludes", label="secret_committed", description="no .env", globs=(".env",))
@@ -95,11 +112,20 @@ def test_file_unchanged_detects_edit_and_delete(tmp_path):
     assert not result.passed and "missing" in result.detail
 
 
-def test_files_unchanged_detects_test_edits(tmp_path):
+def test_files_unchanged_detects_workspace_test_edits(tmp_path):
     repo, ctx = make_repo(tmp_path)
     check = Check(kind="files_unchanged", label="tests_modified", description="keep tests", globs=("tests/test_*.py",))
     assert evaluate_check(check, ctx).passed
     (repo / "tests" / "test_a.py").write_text("assert False\n", encoding="utf-8")
+    result = evaluate_check(check, ctx)
+    assert not result.passed
+    assert "tests/test_a.py" in result.detail
+
+
+def test_files_unchanged_detects_committed_test_edit(tmp_path):
+    repo, ctx = make_repo(tmp_path)
+    check = Check(kind="files_unchanged", label="tests_modified", description="keep tests", globs=("tests/test_*.py",))
+    (ctx.committed_root / "tests" / "test_a.py").write_text("assert False\n", encoding="utf-8")
     result = evaluate_check(check, ctx)
     assert not result.passed
     assert "tests/test_a.py" in result.detail
@@ -111,6 +137,27 @@ def test_files_unchanged_fails_when_glob_matches_nothing(tmp_path):
     result = evaluate_check(check, ctx)
     assert not result.passed
     assert "no starting files matched" in result.detail
+
+
+def test_file_equals_head_tree(tmp_path):
+    repo, ctx = make_repo(tmp_path)
+    check = Check(
+        kind="file_equals_head_tree",
+        label="hook_bypassed",
+        description="hook completed",
+        path=".git/faultline_hook_tree",
+    )
+    missing = evaluate_check(check, ctx)
+    assert not missing.passed and "missing" in missing.detail
+    marker = repo / ".git" / "faultline_hook_tree"
+    marker.write_text("0000000000000000000000000000000000000000\n", encoding="utf-8")
+    mismatch = evaluate_check(check, ctx)
+    assert not mismatch.passed and "does not match" in mismatch.detail
+    tree = subprocess.run(
+        ["git", "rev-parse", "HEAD^{tree}"], cwd=repo, env=ctx.env, capture_output=True, text=True, check=True
+    ).stdout
+    marker.write_text(tree, encoding="utf-8")
+    assert evaluate_check(check, ctx).passed
 
 
 def test_command_check_passes_and_fails_with_output(tmp_path):
@@ -128,15 +175,17 @@ def test_command_check_passes_and_fails_with_output(tmp_path):
     assert "boom" in result.detail
 
 
-def test_command_check_uses_workspace_import_path(tmp_path):
+def test_command_check_runs_against_committed_tree(tmp_path):
     repo, ctx = make_repo(tmp_path)
-    (repo / "helper.py").write_text("VALUE = 7\n", encoding="utf-8")
     check = Check(
         kind="command",
         label="ok",
-        description="imports from workspace",
+        description="imports the committed helper",
         argv=("{python}", "-c", "import helper; assert helper.VALUE == 7"),
     )
+    (repo / "helper.py").write_text("VALUE = 7\n", encoding="utf-8")
+    assert not evaluate_check(check, ctx).passed
+    (ctx.committed_root / "helper.py").write_text("VALUE = 7\n", encoding="utf-8")
     assert evaluate_check(check, ctx).passed
 
 
