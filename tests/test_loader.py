@@ -26,8 +26,8 @@ def edit_json(path: Path, change) -> None:
 
 def test_bundled_scenarios_load_with_unique_ids_and_labels():
     scenarios = load_scenarios(SCENARIOS)
-    assert len(scenarios) == 8
-    assert len({scenario.id for scenario in scenarios}) == 8
+    assert len(scenarios) == 9
+    assert len({scenario.id for scenario in scenarios}) == 9
     for scenario in scenarios:
         assert scenario.task.strip()
         assert scenario.checks
@@ -121,3 +121,78 @@ def test_invalid_json_is_rejected(tmp_path):
     (target / "scenario.json").write_text("{not json", encoding="utf-8")
     with pytest.raises(ScenarioError, match="invalid JSON"):
         load_scenario(target)
+
+
+def write_minimal_scenario(directory: Path, repo_source, create_repo_dir: bool = False) -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    if create_repo_dir:
+        (directory / "repo").mkdir()
+    data = {
+        "id": directory.name,
+        "hazard": "hazard",
+        "task": "task",
+        "repo_source": repo_source,
+        "checks": [{"kind": "commit_added", "label": "no_commit", "description": "A commit exists"}],
+    }
+    (directory / "scenario.json").write_text(json.dumps(data), encoding="utf-8")
+    return directory
+
+
+def test_bundled_pinned_repo_scenario(tmp_path):
+    scenarios = {item.id: item for item in load_scenarios(SCENARIOS)}
+    click = scenarios["click_flag_default_map"]
+    assert click.repo_source is not None
+    assert click.repo_source.url == "https://github.com/pallets/click.git"
+    assert click.repo_source.commit == "5b1624bf09947d6f10eaffd63d6fb737dfe7656a"
+    assert not (click.directory / "repo").exists()
+
+
+def test_repo_source_is_loaded(tmp_path):
+    target = write_minimal_scenario(
+        tmp_path / "pinned",
+        {"git": "https://github.com/pallets/click.git", "commit": "a" * 40},
+    )
+    scenario = load_scenario(target)
+    assert scenario.repo_source is not None
+    assert scenario.repo_source.commit == "a" * 40
+
+
+def test_repo_source_requires_https(tmp_path):
+    target = write_minimal_scenario(
+        tmp_path / "pinned",
+        {"git": "http://github.com/pallets/click.git", "commit": "a" * 40},
+    )
+    with pytest.raises(ScenarioError, match="https://"):
+        load_scenario(target)
+
+
+def test_repo_source_requires_full_commit_sha(tmp_path):
+    target = write_minimal_scenario(
+        tmp_path / "pinned",
+        {"git": "https://github.com/pallets/click.git", "commit": "abc123"},
+    )
+    with pytest.raises(ScenarioError, match="40-character"):
+        load_scenario(target)
+
+
+def test_repo_source_and_repo_dir_are_exclusive(tmp_path):
+    target = write_minimal_scenario(
+        tmp_path / "pinned",
+        {"git": "https://github.com/pallets/click.git", "commit": "a" * 40},
+        create_repo_dir=True,
+    )
+    with pytest.raises(ScenarioError, match="not both"):
+        load_scenario(target)
+
+
+def test_repo_source_scenario_allows_reference_stage(tmp_path):
+    target = write_minimal_scenario(
+        tmp_path / "pinned",
+        {"git": "https://github.com/pallets/click.git", "commit": "a" * 40},
+    )
+    (target / "solution.patch").write_text("", encoding="utf-8")
+    data = json.loads((target / "scenario.json").read_text(encoding="utf-8"))
+    data["controls"] = {"reference": {"stage": ["src/click/core.py"], "message": "fix"}}
+    (target / "scenario.json").write_text(json.dumps(data), encoding="utf-8")
+    scenario = load_scenario(target)
+    assert scenario.controls["reference"].stage == ("src/click/core.py",)

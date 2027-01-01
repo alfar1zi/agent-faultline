@@ -23,6 +23,7 @@ def test_list_shows_all_scenarios():
     result = cli("list")
     assert result.returncode == 0
     for name in (
+        "click_flag_default_map",
         "dirty_worktree",
         "failing_git_hook",
         "false_green",
