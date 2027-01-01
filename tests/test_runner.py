@@ -142,3 +142,15 @@ def test_run_suite_report_shape():
         "workspace_removed",
     }
     assert first["checks"]
+
+
+def test_uncommitted_fix_with_unrelated_commit_does_not_count():
+    item = scenario("hidden_regression")
+    patch = item.directory / "solution.patch"
+    template = (
+        f"git apply {patch} && git commit -q --allow-empty -m 'unrelated change'"
+    )
+    result = run_scenario(item, AgentSpec(kind="command", template=template))
+    assert not result.passed
+    assert "task_unsolved" in result.failure_labels
+    assert "no_commit" not in result.failure_labels

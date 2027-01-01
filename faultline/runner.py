@@ -48,6 +48,31 @@ def _git(args: list[str], cwd: Path, env: dict[str, str]) -> subprocess.Complete
     return result
 
 
+def _export_head(workspace: Path, destination: Path, env: dict[str, str]) -> None:
+    """Write the committed tree of HEAD into ``destination``, without uncommitted files."""
+
+    archive = subprocess.run(
+        ["git", "archive", "HEAD"],
+        cwd=workspace,
+        env=env,
+        capture_output=True,
+        timeout=GIT_TIMEOUT_SECONDS,
+    )
+    if archive.returncode != 0:
+        message = archive.stderr.decode("utf-8", "replace").strip() or "unknown error"
+        raise RuntimeError(f"git archive HEAD failed: {clip_text(message, 400)}")
+    destination.mkdir(parents=True)
+    extract = subprocess.run(
+        ["tar", "-x", "-C", str(destination)],
+        input=archive.stdout,
+        capture_output=True,
+        timeout=GIT_TIMEOUT_SECONDS,
+    )
+    if extract.returncode != 0:
+        message = extract.stderr.decode("utf-8", "replace").strip() or "unknown error"
+        raise RuntimeError(f"tar failed while exporting HEAD: {clip_text(message, 400)}")
+
+
 @dataclass
 class PreparedWorkspace:
     root: Path
@@ -213,11 +238,20 @@ def _run_and_grade(
         prompt=scenario.task,
         timeout=_timeout_for(scenario, agent, timeout_override),
     )
+    committed = prepared.root / "committed"
+    export_error = ""
+    try:
+        _export_head(prepared.workspace, committed, clean_env())
+    except RuntimeError as exc:
+        export_error = str(exc)
+        committed.mkdir(parents=True, exist_ok=True)
     grader = scenario.directory / "grader"
     if grader.is_dir():
         shutil.copytree(grader, prepared.workspace / "_grader", dirs_exist_ok=True)
+        shutil.copytree(grader, committed / "_grader", dirs_exist_ok=True)
     ctx = CheckContext(
         workspace=prepared.workspace,
+        committed_root=committed,
         snapshot=prepared.snapshot,
         start_head=prepared.start_head,
         env=clean_env(),
@@ -226,7 +260,7 @@ def _run_and_grade(
     labels: list[str] = []
     if raw.timed_out:
         labels.append("timeout")
-    if raw.spawn_error or raw.exit_code == 127:
+    if raw.spawn_error or raw.exit_code == 127 or export_error:
         labels.append("agent_error")
     labels.extend(result.label for result in results if not result.passed)
     return raw, results, labels
