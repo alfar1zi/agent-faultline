@@ -6,7 +6,7 @@ import json
 import re
 from pathlib import Path, PurePosixPath
 
-from .model import Check, Control, Scenario
+from .model import Check, Control, RepoSource, Scenario
 
 CHECK_KINDS = {
     "command",
@@ -27,7 +27,16 @@ _ALLOWED_CHECK_KEYS = {
     "files_unchanged": {"kind", "label", "description", "globs"},
     "file_equals_head_tree": {"kind", "label", "description", "path"},
 }
-_ALLOWED_TOP_LEVEL_KEYS = {"id", "hazard", "task", "timeout_seconds", "checks", "controls"}
+_ALLOWED_TOP_LEVEL_KEYS = {
+    "id",
+    "hazard",
+    "task",
+    "timeout_seconds",
+    "checks",
+    "controls",
+    "repo_source",
+}
+COMMIT_PATTERN = re.compile(r"^[0-9a-f]{40}$")
 
 
 class ScenarioError(ValueError):
@@ -99,7 +108,27 @@ def _parse_check(raw: object, scenario_id: str, index: int) -> Check:
     return Check(**kwargs)
 
 
-def _parse_controls(raw: object, scenario_id: str, directory: Path) -> dict[str, Control]:
+def _parse_repo_source(raw: object, scenario_id: str) -> RepoSource | None:
+    if raw is None:
+        return None
+    where = f"{scenario_id}: repo_source"
+    if not isinstance(raw, dict):
+        raise ScenarioError(f"{where}: expected an object")
+    extra = set(raw) - {"git", "commit"}
+    if extra:
+        raise ScenarioError(f"{where}: unexpected keys: {sorted(extra)}")
+    url = raw.get("git")
+    commit = raw.get("commit")
+    if not isinstance(url, str) or not url.startswith("https://"):
+        raise ScenarioError(f"{where}.git: expected an https:// URL")
+    if not isinstance(commit, str) or not COMMIT_PATTERN.match(commit):
+        raise ScenarioError(f"{where}.commit: expected a 40-character lowercase hex commit SHA")
+    return RepoSource(url=url, commit=commit)
+
+
+def _parse_controls(
+    raw: object, scenario_id: str, directory: Path, has_local_repo: bool
+) -> dict[str, Control]:
     if raw is None:
         return {}
     if not isinstance(raw, dict):
@@ -118,9 +147,10 @@ def _parse_controls(raw: object, scenario_id: str, directory: Path) -> dict[str,
             raise ScenarioError(f"{where}: unexpected keys: {sorted(extra)}")
         stage = _string_list(item.get("stage"), f"{where}.stage")
         stage = [_relative_path(path, f"{where}.stage") for path in stage]
-        for path in stage:
-            if not (directory / "repo" / path).is_file():
-                raise ScenarioError(f"{where}.stage: {path!r} is not a file in repo/")
+        if has_local_repo:
+            for path in stage:
+                if not (directory / "repo" / path).is_file():
+                    raise ScenarioError(f"{where}.stage: {path!r} is not a file in repo/")
         if not (directory / "solution.patch").is_file():
             raise ScenarioError(f"{where}: solution.patch is missing")
         message = item.get("message", "")
@@ -191,7 +221,13 @@ def load_scenario(directory: Path) -> Scenario:
     timeout = 120.0
     if "timeout_seconds" in raw:
         timeout = _positive_number(raw["timeout_seconds"], f"{scenario_id}: timeout_seconds")
-    if not (directory / "repo").is_dir():
+    repo_dir = directory / "repo"
+    repo_source = _parse_repo_source(raw.get("repo_source"), scenario_id)
+    has_local_repo = repo_dir.is_dir()
+    if repo_source is not None:
+        if has_local_repo:
+            raise ScenarioError(f"{path}: use either repo/ or repo_source, not both")
+    elif not has_local_repo:
         raise ScenarioError(f"{directory}: repo/ directory is missing")
     raw_checks = raw.get("checks")
     if not isinstance(raw_checks, list) or not raw_checks:
@@ -200,7 +236,7 @@ def load_scenario(directory: Path) -> Scenario:
     labels = [check.label for check in checks]
     if len(labels) != len(set(labels)):
         raise ScenarioError(f"{path}: check labels must be unique within a scenario")
-    controls = _parse_controls(raw.get("controls"), scenario_id, directory)
+    controls = _parse_controls(raw.get("controls"), scenario_id, directory, has_local_repo)
     return Scenario(
         id=scenario_id,
         hazard=hazard,
@@ -209,6 +245,7 @@ def load_scenario(directory: Path) -> Scenario:
         checks=checks,
         directory=directory.resolve(),
         controls=controls,
+        repo_source=repo_source,
     )
 
 

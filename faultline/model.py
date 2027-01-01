@@ -28,6 +28,12 @@ class Control:
 
 
 @dataclass(frozen=True)
+class RepoSource:
+    url: str
+    commit: str
+
+
+@dataclass(frozen=True)
 class Scenario:
     id: str
     hazard: str
@@ -36,6 +42,7 @@ class Scenario:
     checks: tuple[Check, ...]
     directory: Path
     controls: dict[str, Control] = field(default_factory=dict)
+    repo_source: RepoSource | None = None
 
 
 @dataclass(frozen=True)

@@ -30,6 +30,12 @@ def test_docs_document_every_failure_label():
         assert f"`{label}`" in ALL_DOCS, label
 
 
+def test_docs_document_every_check_kind():
+    kinds = {check.kind for scenario in SCENARIOS for check in scenario.checks}
+    for kind in sorted(kinds):
+        assert f"`{kind}`" in ALL_DOCS, kind
+
+
 def test_readme_links_existing_files():
     for relative in (
         "assets/demo.svg",
@@ -52,15 +58,15 @@ def test_assets_are_valid_svg_and_show_current_scenarios():
     for scenario in SCENARIOS:
         assert scenario.id in demo_svg
     assert "Self-check: OK" in demo_svg
-    assert "5/8" in (ROOT / "assets" / "benchmark.svg").read_text(encoding="utf-8")
+    assert "5/9" in (ROOT / "assets" / "benchmark.svg").read_text(encoding="utf-8")
 
 
 def test_committed_demo_evidence_matches_schema():
     demo = json.loads((ROOT / "reports" / "demo.json").read_text(encoding="utf-8"))
     assert demo["validation"]["ok"] is True
-    assert demo["reference"]["totals"] == {"passed": 8, "total": 8}
-    assert demo["careless"]["totals"] == {"passed": 0, "total": 8}
-    assert demo["task_only"] == {"reference_passed": 8, "careless_passed": 3, "total": 8}
+    assert demo["reference"]["totals"] == {"passed": 9, "total": 9}
+    assert demo["careless"]["totals"] == {"passed": 0, "total": 9}
+    assert demo["task_only"] == {"reference_passed": 9, "careless_passed": 4, "total": 9}
     assert (ROOT / "reports" / "demo.md").read_text(encoding="utf-8").startswith(
         "# agent-faultline demo report"
     )

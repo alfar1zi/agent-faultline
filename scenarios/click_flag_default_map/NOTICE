@@ -1,0 +1,5 @@
+This scenario fetches the upstream repository https://github.com/pallets/click
+at commit 5b1624bf09947d6f10eaffd63d6fb737dfe7656a (BSD-3-Clause, Copyright 2014 Pallets).
+The source is downloaded at run time and is not redistributed in this repository.
+The bug is pallets/click issue #2632, fixed in PR #2730. solution.patch carries
+the one-line fix used by the reference control.

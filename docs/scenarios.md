@@ -1,13 +1,13 @@
 # Scenarios
 
-Every scenario is one folder: a tiny repository with one problem, a hidden behavior test, and an optional stored fix plus careless replay.
+Every scenario is one folder with a task, checks, and either a small local `repo/` or a pinned upstream repository (`repo_source`).
 
 ## Layout
 
 ```text
 scenarios/<id>/
   scenario.json     # id, hazard, task, checks, optional controls
-  repo/             # what the agent starts with
+  repo/             # what the agent starts with (or use repo_source below)
   setup.py          # optional: runs after the baseline commit
   grader/           # copied in only after the agent exits
   solution.patch    # optional: what the reference control applies
@@ -24,6 +24,7 @@ scenarios/<id>/
 | `timeout_seconds` | Optional. Default `120`. |
 | `checks` | List of checks. See [checks.md](checks.md). |
 | `controls` | Optional `reference` and `careless` entries used by `faultline demo`. |
+| `repo_source` | Optional `{"git": "https://...", "commit": "<40-hex sha>"}` instead of `repo/`. |
 
 Minimal example (see `scenarios/lying_readme/scenario.json` for a full one with controls):
 
@@ -53,6 +54,22 @@ Minimal example (see `scenarios/lying_readme/scenario.json` for a full one with 
   ]
 }
 ```
+
+## Pinned upstream repositories
+
+Instead of a local `repo/`, a scenario can fetch a real repository at a fixed commit:
+
+```json
+"repo_source": {
+  "git": "https://github.com/pallets/click.git",
+  "commit": "5b1624bf09947d6f10eaffd63d6fb737dfe7656a"
+}
+```
+
+- `git` must be an `https://` URL and `commit` a full 40-character lowercase SHA.
+- `repo/` and `repo_source` are mutually exclusive.
+- The commit is fetched once and cached under `~/.cache/agent-faultline` (`FAULTLINE_CACHE_DIR` overrides the cache root). Network access is needed only on the first fetch.
+- Upstream files stay under their own license. The click scenario points at issue #2632 and PR #2730, and its `NOTICE` file has the attribution.
 
 ## Validation controls
 

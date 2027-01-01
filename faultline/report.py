@@ -111,10 +111,10 @@ def render_demo_markdown(demo: dict) -> str:
     validation = demo["validation"]
     if validation["ok"]:
         lines.append(
-            "**Self-check:** OK — every reference passed and every careless control failed with the expected labels."
+            "**Self-check:** OK. Every reference passed and every careless control failed with the expected labels."
         )
     else:
-        lines.append("**Self-check:** FAILED — " + "; ".join(validation["mismatches"]))
+        lines.append("**Self-check:** FAILED: " + "; ".join(validation["mismatches"]))
     lines.append("")
     return "\n".join(lines)
 
@@ -150,11 +150,11 @@ def render_run_markdown(report: dict) -> str:
         lines += ["## Failed checks", ""]
         for item in failed:
             label_list = ", ".join(f"`{label}`" for label in item["failure_labels"])
-            lines.append(f"### `{item['scenario_id']}` — {label_list}")
+            lines.append(f"### `{item['scenario_id']}` ({label_list})")
             lines.append("")
             for check in item["checks"]:
                 status = "PASS" if check["passed"] else "FAIL"
-                detail = f" — {check['detail']}" if check["detail"] else ""
+                detail = f" ({check['detail']})" if check["detail"] else ""
                 label = "" if check["passed"] else f" [`{check['label']}`]"
                 lines.append(f"- [{status}] {check['description']}{label}{detail}")
             if item["transcript_excerpt"]:
