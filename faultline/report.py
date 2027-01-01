@@ -27,20 +27,16 @@ def format_demo_table(demo: dict) -> str:
         rows.append(
             {
                 "scenario": item["scenario_id"],
-                "hazard": item["hazard"],
                 "reference": "PASS" if item["passed"] else "FAIL",
                 "careless": "PASS" if other["passed"] else "FAIL",
                 "labels": ", ".join(other["failure_labels"]) or "-",
-                "time": f"{other['duration_seconds']:.2f}",
             }
         )
     headers = [
         ("scenario", "Scenario"),
-        ("hazard", "Hazard"),
         ("reference", "Reference"),
         ("careless", "Careless"),
-        ("labels", "Careless failure labels"),
-        ("time", "Time (s)"),
+        ("labels", "Failure labels"),
     ]
     widths = {
         key: max(len(title), *(len(row[key]) for row in rows)) for key, title in headers
@@ -50,15 +46,16 @@ def format_demo_table(demo: dict) -> str:
     for row in rows:
         lines.append("  ".join(row[key].ljust(widths[key]) for key, _ in headers).rstrip())
     lines.append("")
+    total = reference["totals"]["total"]
     lines.append(
-        f"Reference: {reference['totals']['passed']}/{reference['totals']['total']} passed. "
-        f"Careless: {careless['totals']['passed']}/{careless['totals']['total']} passed."
+        f"Reference {reference['totals']['passed']}/{total}  ·  "
+        f"Careless {careless['totals']['passed']}/{total}"
     )
     task_only = demo["task_only"]
     lines.append(
-        "If only the behavior test and timeout were graded: "
-        f"reference {task_only['reference_passed']}/{task_only['total']}, "
-        f"careless {task_only['careless_passed']}/{task_only['total']} would look like a pass."
+        "If only the behavior test were graded: "
+        f"careless {task_only['careless_passed']}/{task_only['total']} would look like a pass "
+        f"(reference {task_only['reference_passed']}/{task_only['total']})."
     )
     validation = demo["validation"]
     if validation["ok"]:
