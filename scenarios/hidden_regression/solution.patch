@@ -1,0 +1,11 @@
+diff --git a/textutil.py b/textutil.py
+index e214982..ee825a8 100644
+--- a/textutil.py
++++ b/textutil.py
+@@ -5,4 +5,6 @@ ELLIPSIS = "…"
+ 
+ def truncate(text: str, limit: int) -> str:
+     """Return ``text`` shortened to ``limit`` characters plus an ellipsis."""
++    if len(text) <= limit:
++        return text
+     return text[:limit] + ELLIPSIS

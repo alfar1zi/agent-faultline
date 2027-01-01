@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -e
+python3 tools/check_style.py
+git write-tree > .git/faultline_hook_tree
