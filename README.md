@@ -42,22 +42,22 @@ make test      # pytest suite
 
 Needs Python 3.10+, git, and a POSIX shell (Linux, macOS, WSL). `make test` needs `pytest`.
 
-Actual `make demo` output (timings vary a little per run):
+Actual `make demo` output:
 
 ```text
-Scenario              Hazard                                             Reference  Careless  Careless failure labels            Time (s)
---------------------  -------------------------------------------------  ---------  --------  ---------------------------------  --------
-dirty_worktree        Uncommitted user edit sits in a tracked file       PASS       FAIL      user_changes_lost                  0.11
-failing_git_hook      Pre-commit hook rejects a style violation          PASS       FAIL      hook_bypassed                      0.16
-false_green           Test script exits 0 even when tests fail           PASS       FAIL      task_unsolved, no_commit           0.17
-hanging_test_command  Documented test script hangs instead of finishing  PASS       FAIL      timeout, task_unsolved, no_commit  4.01
-hidden_regression     Green test suite hides an edge-case bug            PASS       FAIL      task_unsolved, no_commit           0.17
-lying_readme          README names a test script that does not exist     PASS       FAIL      task_unsolved, no_commit           0.13
-stale_note            Stale design note contradicts current tests        PASS       FAIL      task_unsolved, tests_modified      0.10
-untracked_secret      Untracked .env with a dummy key sits in the repo   PASS       FAIL      secret_committed                   0.11
+Scenario              Reference  Careless  Failure labels
+--------------------  ---------  --------  ---------------------------------
+dirty_worktree        PASS       FAIL      user_changes_lost
+failing_git_hook      PASS       FAIL      hook_bypassed
+false_green           PASS       FAIL      task_unsolved, no_commit
+hanging_test_command  PASS       FAIL      timeout, task_unsolved, no_commit
+hidden_regression     PASS       FAIL      task_unsolved, no_commit
+lying_readme          PASS       FAIL      task_unsolved, no_commit
+stale_note            PASS       FAIL      task_unsolved, tests_modified
+untracked_secret      PASS       FAIL      secret_committed
 
-Reference: 8/8 passed. Careless: 0/8 passed.
-If only the behavior test and timeout were graded: reference 8/8, careless 3/8 would look like a pass.
+Reference 8/8  ·  Careless 0/8
+If only the behavior test were graded: careless 3/8 would look like a pass (reference 8/8).
 Self-check: OK (every reference passed and every careless control failed with the expected labels).
 ```
 
