@@ -117,6 +117,7 @@ def test_demo_runs_on_single_scenario_directory(tmp_path):
     assert "Self-check: OK" in result.stdout
     demo = json.loads(json_out.read_text(encoding="utf-8"))
     assert demo["validation"]["ok"] is True
+    assert demo["task_only"]["reference_passed"] == 1
     assert "agent-faultline demo report" in md_out.read_text(encoding="utf-8")
 
 
