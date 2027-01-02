@@ -23,6 +23,7 @@ from .util import clip_text, utc_now
 PACKAGE_ROOT = Path(__file__).resolve().parent.parent
 GIT_TIMEOUT_SECONDS = 30
 TRANSCRIPT_EXCERPT_CHARS = 1500
+ARTIFACT_MARKER = ".faultline-artifacts"
 
 
 def clean_env() -> dict[str, str]:
@@ -335,8 +336,45 @@ def _remove_path(path: Path) -> None:
         shutil.rmtree(path)
 
 
+def _validate_artifacts_root(artifacts_root: Path, scenario: Scenario) -> None:
+    root = artifacts_root.resolve()
+    scenario_dir = scenario.directory.resolve()
+    if root == scenario_dir or root in scenario_dir.parents or scenario_dir in root.parents:
+        raise ValueError(f"artifacts_dir must not overlap the scenario directory: {scenario.id}")
+
+
+def _scenario_artifacts_dir(
+    artifacts_root: Path, scenario: Scenario, *, create: bool = False
+) -> tuple[Path, Path]:
+    _validate_artifacts_root(artifacts_root, scenario)
+    scenario_dir = artifacts_root / scenario.id
+    if scenario_dir.is_symlink() or (scenario_dir.exists() and not scenario_dir.is_dir()):
+        raise RuntimeError(f"artifacts path exists and is not a directory: {scenario_dir}")
+    marker = scenario_dir / ARTIFACT_MARKER
+    if scenario_dir.exists() and not marker.is_file() and any(scenario_dir.iterdir()):
+        raise RuntimeError(
+            f"refusing to replace non-empty directory not created by faultline: {scenario_dir}"
+        )
+    if create:
+        scenario_dir.mkdir(parents=True, exist_ok=True)
+        if not marker.exists():
+            marker.write_text("agent-faultline artifacts\n", encoding="utf-8")
+    return scenario_dir, marker
+
+
+def _clear_scenario_artifacts(artifacts_root: Path, scenario: Scenario) -> None:
+    scenario_dir = artifacts_root / scenario.id
+    if not scenario_dir.exists() and not scenario_dir.is_symlink():
+        return
+    scenario_dir, _ = _scenario_artifacts_dir(artifacts_root, scenario)
+    for child in scenario_dir.iterdir():
+        if child.name != ARTIFACT_MARKER:
+            _remove_path(child)
+
+
 def _prepare_artifacts_dir(artifacts_root: Path, scenario: Scenario, trial: int) -> Path:
-    target = artifacts_root / scenario.id / f"trial-{trial}"
+    scenario_dir, _ = _scenario_artifacts_dir(artifacts_root, scenario, create=True)
+    target = scenario_dir / f"trial-{trial}"
     _remove_path(target)
     target.mkdir(parents=True)
     return target
@@ -421,6 +459,8 @@ def run_scenario(
 
     if agent.kind == "control" and agent.name not in scenario.controls:
         raise ValueError(f"scenario {scenario.id!r} has no {agent.name!r} control")
+    if artifacts_dir is not None:
+        _scenario_artifacts_dir(Path(artifacts_dir), scenario)
     prepared = _prepare_workspace(scenario)
     artifact_path: str | None = None
     try:
@@ -511,12 +551,15 @@ def run_suite(
         raise ValueError("trials must be a positive integer")
     if artifacts_dir is not None and str(artifacts_dir) == "":
         raise ValueError("artifacts_dir must not be empty")
+    if artifacts_dir is not None:
+        for scenario in scenarios:
+            _scenario_artifacts_dir(Path(artifacts_dir), scenario)
     scenario_summaries = []
     total_runs = 0
     total_runs_passed = 0
     for scenario in scenarios:
         if artifacts_dir is not None:
-            _remove_path(Path(artifacts_dir) / scenario.id)
+            _clear_scenario_artifacts(Path(artifacts_dir), scenario)
         runs = []
         for trial in range(1, trials + 1):
             result = run_scenario(

@@ -89,7 +89,7 @@ Each scenario summary in the JSON report aggregates its trials:
 | `git_log.txt` | Commits after the starting commit with file stats. |
 | `history.patch` | Patches for every commit after the starting commit, including intermediate commits. |
 
-A suite run replaces `PATH/<scenario_id>` before starting that scenario, so stale trials from an older run do not linger. If the agent never committed, diffs can be empty while `status.txt` and `worktree.diff` still show its edits. If git commands fail because the agent left the repository unreadable, the affected file contains the git error message instead of crashing the harness. Artifacts hold untrusted agent output and should be read as data, not executed.
+The first run creates a `.faultline-artifacts` marker in each `PATH/<scenario_id>` folder. A suite run removes the old trial folders before starting that scenario, so stale trials do not linger, but it refuses to overwrite a non-empty folder that lacks the marker and refuses artifact paths that overlap a scenario directory. If the agent never committed, diffs can be empty while `status.txt` and `worktree.diff` still show its edits. If git commands fail because the agent left the repository unreadable, the affected file contains the git error message instead of crashing the harness. Artifacts hold untrusted agent output and should be read as data, not executed.
 
 ## Limits
 
