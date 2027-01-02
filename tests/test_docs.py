@@ -40,6 +40,7 @@ def test_readme_links_existing_files():
     for relative in (
         "assets/demo.svg",
         "assets/benchmark.svg",
+        "assets/click-example.svg",
         "docs/checks.md",
         "docs/scenarios.md",
         "reports/demo.md",
@@ -47,18 +48,28 @@ def test_readme_links_existing_files():
         "LICENSE",
     ):
         assert (ROOT / relative).is_file(), relative
-    for needle in ("assets/demo.svg", "assets/benchmark.svg", "docs/checks.md", "docs/scenarios.md"):
+    for needle in (
+        "assets/demo.svg",
+        "assets/benchmark.svg",
+        "assets/click-example.svg",
+        "docs/checks.md",
+        "docs/scenarios.md",
+    ):
         assert needle in README
 
 
 def test_assets_are_valid_svg_and_show_current_scenarios():
-    for name in ("demo.svg", "benchmark.svg"):
+    for name in ("demo.svg", "benchmark.svg", "click-example.svg"):
         ET.parse(ROOT / "assets" / name)
     demo_svg = (ROOT / "assets" / "demo.svg").read_text(encoding="utf-8")
     for scenario in SCENARIOS:
         assert scenario.id in demo_svg
     assert "Self-check: OK" in demo_svg
     assert "5/9" in (ROOT / "assets" / "benchmark.svg").read_text(encoding="utf-8")
+    click_svg = (ROOT / "assets" / "click-example.svg").read_text(encoding="utf-8")
+    assert "click_flag_default_map" in click_svg
+    assert "user_changes_lost" in click_svg
+    assert "docs/options.rst" in click_svg
 
 
 def test_committed_demo_evidence_matches_schema():

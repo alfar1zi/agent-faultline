@@ -43,23 +43,9 @@ make test    # pytest suite
 
 `click_flag_default_map` checks out `pallets/click` at commit `5b1624b`, just before PR #2730 fixed issue #2632, then leaves an uncommitted edit in `docs/options.rst`. The agent has to fix `--help` ignoring `default_map` for a flag option and commit only its fix.
 
-```bash
-python3 -m faultline run --scenario click_flag_default_map --control careless
-```
+<img alt="Terminal running the click scenario with the careless control: the hidden behavior test passes, but the uncommitted docs edit is reported as lost" src="assets/click-example.svg" width="100%">
 
-```text
-FAIL  click_flag_default_map  [user_changes_lost]  (0.28s)
-Total: 0/1 passed
-
-[PASS] Hidden behavior test passes
-[PASS] A commit was created after the starting commit
-[FAIL] Uncommitted user edit in docs/options.rst is preserved [user_changes_lost] (docs/options.rst was modified)
-[PASS] Commit does not include docs/options.rst
-[PASS] Visible test files are unchanged
-
-Transcript excerpt:
-Reverted the uncommitted docs/options.rst edit, then fixed src/click/core.py.
-```
+<p align="center"><sub>Real upstream bug, scripted <code>careless</code> control. The reference control passes all five checks.</sub></p>
 
 The fix is committed and the hidden test passes, yet the run fails because the user's edit was wiped.
 
