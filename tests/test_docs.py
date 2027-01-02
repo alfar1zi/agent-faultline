@@ -16,6 +16,37 @@ DOCS = "\n".join(
 ALL_DOCS = README + "\n" + DOCS
 
 
+def test_public_docs_avoid_internal_agent_names():
+    pilot = (ROOT / "docs" / "pilot.md").read_text(encoding="utf-8")
+    for text in (README, pilot):
+        assert not re.search(r"\bOMP\b", text)
+        for word in ("9router", "faultline-pilot"):
+            assert word not in text, word
+
+
+def test_readme_links_upstream_repos_prs_tests_and_models():
+    for needle in (
+        "https://github.com/pallets/click",
+        "https://github.com/urllib3/urllib3",
+        "https://github.com/npm/ini",
+        "https://github.com/more-itertools/more-itertools",
+        "https://github.com/pallets/click/pull/2730",
+        "https://github.com/urllib3/urllib3/pull/5260",
+        "https://github.com/npm/ini/pull/252",
+        "https://github.com/more-itertools/more-itertools/pull/1338",
+        "scenarios/click_flag_default_map/grader/check_behavior.py",
+        "scenarios/urllib3_ipv6_zone_ids/grader/check_behavior.py",
+        "scenarios/npm_ini_bracketed_array/grader/check_behavior.js",
+        "scenarios/more_itertools_replace_empty/grader/check_behavior.py",
+        "reports/pilot/phase3/omp-19.9.2-deepseek-v4-1-flash-1214/report.json",
+        "reports/pilot/phase3/omp-19.9.2-glm-5-3-flash/report.json",
+        "reports/pilot/phase3/omp-19.9.2-glm-5-3-flash/artifacts/staged_wip_collision/trial-2/head.diff",
+        "tests/",
+        "make test",
+    ):
+        assert needle in README, needle
+
+
 def test_readme_documents_every_scenario():
     for scenario in SCENARIOS:
         assert f"`{scenario.id}`" in README
