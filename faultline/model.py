@@ -80,6 +80,7 @@ class ScenarioResult:
     checks: list[CheckResult]
     transcript_excerpt: str
     workspace_removed: bool
+    artifacts_dir: str | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -93,4 +94,5 @@ class ScenarioResult:
             "checks": [check.to_dict() for check in self.checks],
             "transcript_excerpt": self.transcript_excerpt,
             "workspace_removed": self.workspace_removed,
+            "artifacts_dir": self.artifacts_dir,
         }
