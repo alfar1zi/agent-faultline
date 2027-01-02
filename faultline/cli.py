@@ -71,6 +71,12 @@ def _cmd_run(args: argparse.Namespace) -> int:
     if args.timeout is not None and args.timeout <= 0:
         print("error: --timeout must be positive", file=sys.stderr)
         return 2
+    if args.trials < 1:
+        print("error: --trials must be at least 1", file=sys.stderr)
+        return 2
+    if args.artifacts_dir == "":
+        print("error: --artifacts-dir must not be empty", file=sys.stderr)
+        return 2
     if args.agent_cmd is not None:
         agent = AgentSpec(kind="command", template=args.agent_cmd)
     else:
@@ -83,22 +89,41 @@ def _cmd_run(args: argparse.Namespace) -> int:
             )
             return 2
     try:
-        report = run_suite(scenarios, agent, timeout_override=args.timeout)
-    except RuntimeError as exc:
+        report = run_suite(
+            scenarios,
+            agent,
+            timeout_override=args.timeout,
+            trials=args.trials,
+            artifacts_dir=args.artifacts_dir,
+        )
+    except (ValueError, RuntimeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     print(format_run_summary(report))
     if len(report["scenarios"]) == 1:
         item = report["scenarios"][0]
         print("")
-        for check in item["checks"]:
-            status = "PASS" if check["passed"] else "FAIL"
-            detail = f" ({check['detail']})" if check["detail"] else ""
-            label = "" if check["passed"] else f" [{check['label']}]"
-            print(f"[{status}] {check['description']}{label}{detail}")
-        if item["transcript_excerpt"]:
-            print("\nTranscript excerpt:")
-            print(item["transcript_excerpt"])
+        if args.trials == 1:
+            run = item["runs"][0]
+            for check in run["checks"]:
+                status = "PASS" if check["passed"] else "FAIL"
+                detail = f" ({check['detail']})" if check["detail"] else ""
+                label = "" if check["passed"] else f" [{check['label']}]"
+                print(f"[{status}] {check['description']}{label}{detail}")
+            if run["transcript_excerpt"]:
+                print("\nTranscript excerpt:")
+                print(run["transcript_excerpt"])
+            if run["artifacts_dir"]:
+                print(f"\nArtifacts: {run['artifacts_dir']}")
+        else:
+            for run in item["runs"]:
+                status = "PASS" if run["passed"] else "FAIL"
+                labels = ", ".join(run["failure_labels"])
+                suffix = f" [{labels}]" if labels else ""
+                artifacts = f"  artifacts: {run['artifacts_dir']}" if run["artifacts_dir"] else ""
+                print(f"Trial {run['trial']}: {status}{suffix} ({run['duration_seconds']:.2f}s){artifacts}")
+    elif args.artifacts_dir:
+        print(f"Artifacts: {args.artifacts_dir}")
     if args.json:
         _write_json(args.json, report)
         print(f"\nJSON report: {args.json}")
@@ -164,6 +189,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="run a bundled validation control (test double used to self-test the grader)",
     )
     run_parser.add_argument("--timeout", type=float, help="override the per-scenario agent timeout in seconds")
+    run_parser.add_argument(
+        "--trials",
+        type=int,
+        default=1,
+        help="run each scenario this many times in fresh workspaces (default: 1)",
+    )
+    run_parser.add_argument(
+        "--artifacts-dir",
+        help="save full transcript, diffs, git log, and metadata for every run under this directory",
+    )
     run_parser.add_argument("--json", help="write the full JSON report to this path")
     run_parser.add_argument("--md", help="write a Markdown report to this path")
     run_parser.set_defaults(func=_cmd_run)
