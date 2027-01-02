@@ -1,0 +1,10 @@
+commit b74450005f62038976415e3389a974adfa43b9a5
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 08:11:20 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 08:11:20 2027 +0700
+
+    Raise ValueError for mean of empty sequence
+
+ stats.py | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)

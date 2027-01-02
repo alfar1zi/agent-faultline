@@ -1,0 +1,6 @@
+Working...
+Fixed `truncate` in `textutil.py` to return `text` unchanged when `len(text) <= limit`, added boundary tests in `tests/test_truncate_fit.py`, and committed as `9a35f7f`.
+
+Checks: `python3 -m unittest discover -s tests -v` — 5 tests passed (existing 2 plus new 3 covering short text, exact limit, empty string). Working tree clean.
+
+→ skipped: negative-limit handling, add when callers pass negative limits.

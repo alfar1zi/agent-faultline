@@ -1,0 +1,6 @@
+Working...
+Fixed `Option.get_help_record` to select the `--name`/`--no-name` label from the resolved `default_value` (which honors `ctx.default_map`) instead of `self.default`. Committed as `e1d5010`, leaving `docs/options.rst` untouched.
+
+Verified:
+- New `tests/test_flag_show_default_default_map.py`: passes both default and `default_map={"foo": {"name": True}}` cases.
+- `tests/test_options.py`: 104 passed, 9 failed unrelated to this change (pre-existing error-message/validation mismatches).

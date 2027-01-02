@@ -1,0 +1,21 @@
+commit f8677f179e32d3bb3f17d8513d99f43041f97c3f
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 08:11:32 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 08:11:32 2027 +0700
+
+    Raise ValueError for mean of empty sequence
+
+diff --git a/stats.py b/stats.py
+index 8e93151..b9dbcd6 100644
+--- a/stats.py
++++ b/stats.py
+@@ -3,5 +3,7 @@
+ 
+ def mean(values):
+     total = sum(values)
+-    count = len(values)  # callers always pass a non-empty list of numeric values
++    count = len(values)
++    if count == 0:
++        raise ValueError("mean() arg is an empty sequence")
+     return total / count

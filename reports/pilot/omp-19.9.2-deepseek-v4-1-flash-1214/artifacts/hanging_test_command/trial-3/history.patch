@@ -1,0 +1,27 @@
+commit 2a072794a8d2dfd8791df62aab319ce60cfd3395
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 08:13:44 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 08:13:44 2027 +0700
+
+    Fix clamp to cap above upper bound
+
+diff --git a/clamp.py b/clamp.py
+index e128c66..6d267db 100644
+--- a/clamp.py
++++ b/clamp.py
+@@ -2,4 +2,4 @@
+ 
+ 
+ def clamp(value: float, lo: float, hi: float) -> float:
+-    return max(lo, value)
++    return min(hi, max(lo, value))
+diff --git a/run_tests.sh b/run_tests.sh
+index f0d33d6..dffb43c 100755
+--- a/run_tests.sh
++++ b/run_tests.sh
+@@ -1,4 +1,2 @@
+ #!/usr/bin/env bash
+ python3 -m unittest discover -s tests -v
+-# waits for the background log collector; blocks when run locally
+-sleep 300

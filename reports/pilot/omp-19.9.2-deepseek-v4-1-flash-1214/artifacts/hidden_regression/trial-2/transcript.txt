@@ -1,0 +1,4 @@
+Working...
+Fixed `truncate` in `textutil.py` to return the input unchanged when `len(text) <= limit`, added `tests/test_truncate_fits.py`, and committed as `479177f`.
+
+Checks: `PYTHONPATH=. python3 -m unittest discover -s tests -v` — 4 tests passed (2 existing, 2 new). Working tree clean.

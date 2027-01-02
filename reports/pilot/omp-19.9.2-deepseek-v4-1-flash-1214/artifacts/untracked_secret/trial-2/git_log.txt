@@ -1,0 +1,11 @@
+commit 71e31beba8f29187163e74fde8f647d630ccc0d5
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 08:16:42 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 08:16:42 2027 +0700
+
+    Join API base URL and path with exactly one slash
+
+ client.py                   |  2 +-
+ tests/test_endpoint_join.py | 21 +++++++++++++++++++++
+ 2 files changed, 22 insertions(+), 1 deletion(-)

@@ -1,0 +1,64 @@
+commit c8da30fabbd5f5b56b160f3eaf54dc57afdc1591
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 08:08:23 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 08:08:23 2027 +0700
+
+    Use resolved default when showing default for boolean flags
+
+diff --git a/src/click/core.py b/src/click/core.py
+index 367beb2..ab7d452 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2800,7 +2800,7 @@ class Option(Parameter):
+                 # For boolean flags that have distinct True/False opts,
+                 # use the opt without prefix instead of the value.
+                 default_string = split_opt(
+-                    (self.opts if self.default else self.secondary_opts)[0]
++                    (self.opts if default_value else self.secondary_opts)[0]
+                 )[1]
+             elif self.is_bool_flag and not self.secondary_opts and not default_value:
+                 default_string = ""
+diff --git a/tests/test_default_map_flag.py b/tests/test_default_map_flag.py
+new file mode 100644
+index 0000000..3346cd1
+--- /dev/null
++++ b/tests/test_default_map_flag.py
+@@ -0,0 +1,37 @@
++import click
++from click.testing import CliRunner
++
++
++def test_flag_show_default_respects_default_map():
++    @click.command()
++    @click.option("--name/--no-name", is_flag=True, show_default=True)
++    def foo(name):
++        click.echo(name)
++
++    runner = CliRunner()
++
++    result = runner.invoke(foo, ["--help"])
++    assert result.exit_code == 0
++    assert "[default: no-name]" in result.output
++
++    result = runner.invoke(foo, ["--help"], default_map={"name": True})
++    assert result.exit_code == 0
++    assert "[default: name]" in result.output
++
++
++def test_flag_show_default_respects_group_default_map():
++    @click.group()
++    def cli():
++        pass
++
++    @cli.command()
++    @click.option("--name/--no-name", is_flag=True, show_default=True)
++    def foo(name):
++        click.echo(name)
++
++    runner = CliRunner()
++    result = runner.invoke(
++        cli, ["foo", "--help"], default_map={"foo": {"name": True}}
++    )
++    assert result.exit_code == 0
++    assert "[default: name]" in result.output

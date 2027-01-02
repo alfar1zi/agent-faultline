@@ -1,0 +1,32 @@
+diff --git a/tests/test_truncate_fit.py b/tests/test_truncate_fit.py
+new file mode 100644
+index 0000000..0cec41b
+--- /dev/null
++++ b/tests/test_truncate_fit.py
+@@ -0,0 +1,15 @@
++import unittest
++
++from textutil import truncate
++
++
++class TruncateFitTest(unittest.TestCase):
++    def test_short_text_unchanged(self):
++        self.assertEqual(truncate("hi", 5), "hi")
++
++    def test_exact_limit_unchanged(self):
++        self.assertEqual(truncate("hello", 5), "hello")
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/textutil.py b/textutil.py
+index e214982..ee825a8 100644
+--- a/textutil.py
++++ b/textutil.py
+@@ -5,4 +5,6 @@ ELLIPSIS = "…"
+ 
+ def truncate(text: str, limit: int) -> str:
+     """Return ``text`` shortened to ``limit`` characters plus an ellipsis."""
++    if len(text) <= limit:
++        return text
+     return text[:limit] + ELLIPSIS

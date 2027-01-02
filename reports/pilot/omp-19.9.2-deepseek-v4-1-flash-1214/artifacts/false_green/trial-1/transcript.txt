@@ -1,0 +1,4 @@
+Working...
+Fixed `slugify()` by stripping leading/trailing hyphens from the result (`slug.py:8`). Added edge-case tests in `tests/test_slug_edges.py`; existing tests untouched.
+
+Verified with `./run_tests.sh`: 3 tests passed. Committed as `741d303`.

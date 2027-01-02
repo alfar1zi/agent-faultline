@@ -1,0 +1,13 @@
+diff --git a/parser.py b/parser.py
+index 9f94867..19711fa 100644
+--- a/parser.py
++++ b/parser.py
+@@ -3,4 +3,7 @@
+ 
+ def parse_kv(line: str) -> tuple[str, str]:
+     key, value = line.split("=", 1)
+-    return key.strip(), value.strip()
++    value = value.strip()
++    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
++        value = value[1:-1]
++    return key.strip(), value

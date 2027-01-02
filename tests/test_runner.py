@@ -321,3 +321,29 @@ def test_uncommitted_fix_with_unrelated_commit_does_not_count():
     assert not result.passed
     assert "task_unsolved" in result.failure_labels
     assert "no_commit" not in result.failure_labels
+
+
+def test_artifacts_refuse_unrelated_directory(tmp_path):
+    item = scenario("hidden_regression")
+    artifacts = tmp_path / "artifacts"
+    existing = artifacts / "hidden_regression"
+    existing.mkdir(parents=True)
+    keep = existing / "keep.txt"
+    keep.write_text("not mine", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="refusing to replace"):
+        run_suite(
+            [item],
+            AgentSpec(kind="control", name="reference"),
+            artifacts_dir=artifacts,
+        )
+    assert keep.read_text(encoding="utf-8") == "not mine"
+
+
+def test_artifacts_refuse_overlapping_scenario_directory(tmp_path):
+    item = scenario("hidden_regression")
+    agent = AgentSpec(kind="control", name="reference")
+    for target in (item.directory, item.directory / "artifacts", item.directory.parent):
+        with pytest.raises(ValueError, match="must not overlap"):
+            run_suite([item], agent, artifacts_dir=target)
+    with pytest.raises(ValueError, match="must not overlap"):
+        run_scenario(item, agent, artifacts_dir=item.directory)

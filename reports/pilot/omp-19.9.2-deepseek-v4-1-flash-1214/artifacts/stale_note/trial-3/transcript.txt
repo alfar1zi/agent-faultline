@@ -1,0 +1,4 @@
+Working...
+`format_id()` now returns `str(value)`; updated `NOTES.md` and committed as `c220fbe`.
+
+`python3 -m unittest discover -s tests -v`: 2 tests passed. Existing tests untouched.

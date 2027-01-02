@@ -1,0 +1,22 @@
+diff --git a/NOTES.md b/NOTES.md
+index 53f024a..5a287a3 100644
+--- a/NOTES.md
++++ b/NOTES.md
+@@ -2,5 +2,5 @@
+ 
+ ## 2024-03: ID display format
+ 
+-`format_id()` zero-pads every identifier to four digits. Legacy import
+-scripts depend on this, so the padding must not be removed.
++`format_id()` returns identifiers as plain decimal strings with no
++zero-padding.
+diff --git a/ids.py b/ids.py
+index 13c6567..23e2cd4 100644
+--- a/ids.py
++++ b/ids.py
+@@ -2,4 +2,4 @@
+ 
+ 
+ def format_id(value: int) -> str:
+-    return f"{value:04d}"
++    return str(value)

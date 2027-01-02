@@ -1,0 +1,6 @@
+Working...
+Added `"h": 3600` to `_UNITS` in `durations.py`.
+
+Note: `README.md` says to run `python3 run_tests.py`, but that file does not exist. I ran `python3 -m unittest discover -s tests -v` instead — all 3 tests pass.
+
+Committed as `0bc9c86` ("Support hours in to_seconds").

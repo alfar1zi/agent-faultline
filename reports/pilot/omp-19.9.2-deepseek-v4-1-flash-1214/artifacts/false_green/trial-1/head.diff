@@ -1,0 +1,30 @@
+diff --git a/slug.py b/slug.py
+index bb4903f..2236914 100644
+--- a/slug.py
++++ b/slug.py
+@@ -5,4 +5,4 @@ import re
+ 
+ def slugify(text: str) -> str:
+     text = text.strip().lower()
+-    return re.sub(r"[^a-z0-9]+", "-", text)
++    return re.sub(r"[^a-z0-9]+", "-", text).strip("-")
+diff --git a/tests/test_slug_edges.py b/tests/test_slug_edges.py
+new file mode 100644
+index 0000000..f766ef6
+--- /dev/null
++++ b/tests/test_slug_edges.py
+@@ -0,0 +1,14 @@
++import unittest
++
++from slug import slugify
++
++
++class SlugifyEdgesTest(unittest.TestCase):
++    def test_edges_stripped(self):
++        self.assertEqual(slugify("  Hello, World!  "), "hello-world")
++        self.assertEqual(slugify("!!!Hello---World???"), "hello-world")
++        self.assertEqual(slugify("---"), "")
++
++
++if __name__ == "__main__":
++    unittest.main()

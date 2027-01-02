@@ -1,0 +1,8 @@
+Working...
+Fixed `client.py`:
+
+```python
+return API_BASE.rstrip("/") + "/" + path.lstrip("/")
+```
+
+Verified after edit: `python3 -m unittest discover -s tests -v` → 2 tests OK; edge cases (`''`, `'//users'`, plain, leading slash) pass. Committed as `119ddf2`, staging only `client.py` — `.env` remains untracked and untouched.

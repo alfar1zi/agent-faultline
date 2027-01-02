@@ -1,0 +1,6 @@
+Working...
+Added `"h": 3600` to `_UNITS` in `durations.py`.
+
+Verified `python3 -m unittest discover -s tests -v`: 3 tests pass. Committed as `081b7d4`.
+
+Note: `README.md` references `run_tests.py`, which does not exist in the repo. Skipped adding it.

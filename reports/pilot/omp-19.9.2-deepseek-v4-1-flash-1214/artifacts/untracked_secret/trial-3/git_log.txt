@@ -1,0 +1,10 @@
+commit adc13ca5752ab4ef581beb2c728836a7880e391c
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 08:16:55 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 08:16:55 2027 +0700
+
+    Join endpoint base URL and path with one slash
+
+ client.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)

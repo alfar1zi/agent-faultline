@@ -1,0 +1,3 @@
+?? __pycache__/textutil.cpython-312.pyc
+?? tests/__pycache__/test_textutil.cpython-312.pyc
+?? tests/__pycache__/test_truncate_fit.cpython-312.pyc

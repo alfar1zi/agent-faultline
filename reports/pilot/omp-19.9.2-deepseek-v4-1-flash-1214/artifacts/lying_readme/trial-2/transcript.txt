@@ -1,0 +1,6 @@
+Working...
+Added `"h": 3600` to `_UNITS` and updated the docstring.
+
+Verification: `python3 -m unittest discover -s tests -v` passed 3/3. Committed as `bde7ef0`.
+
+Skipped new tests: existing `test_hours` covers the fix; add edge-case tests only if parsing semantics change.
