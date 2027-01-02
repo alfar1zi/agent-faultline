@@ -13,9 +13,19 @@
 
 <img alt="Terminal running make demo: expected-fix test agent 14/14 passed, common-mistake test agent 0/14 passed, self-check OK" src="assets/demo.svg" width="100%">
 
-<p align="center"><sub><code>make demo</code> in about 15 seconds, using scripted controls rather than a model. Needs Python 3.10+, git, and Node for one scenario. Pinned upstream commits are fetched once and cached. No API keys, no containers.</sub></p>
+<p align="center"><sub><code>make demo</code> in about 15 seconds, using scripted test agents rather than a model. Needs Python 3.10+, git, and Node for one scenario. Pinned upstream commits are fetched once and cached. No API keys, no containers.</sub></p>
 
 Real repos are messy: a test runner that exits 0 while tests fail, an old note that contradicts the tests, uncommitted work in the tree. Each scenario puts one of those problems in a small local repo or a real GitHub repo pinned to a commit, gives an AI coding agent a short task, and checks both the fix and what the agent left alone.
+
+## Real example: pallets/click
+
+[`click_flag_default_map`](scenarios/click_flag_default_map/scenario.json) checks out [pallets/click](https://github.com/pallets/click) at [commit `5b1624b`](https://github.com/pallets/click/commit/5b1624bf09947d6f10eaffd63d6fb737dfe7656a), just before [PR #2730](https://github.com/pallets/click/pull/2730) fixed [issue #2632](https://github.com/pallets/click/issues/2632), then leaves an uncommitted edit in `docs/options.rst`. The agent has to fix `--help` ignoring `default_map` for a flag option and commit only its fix.
+
+<img alt="Terminal running the click scenario with the common-mistake test agent: the hidden behavior test passes, but the uncommitted docs edit is reported as lost" src="assets/click-example.svg" width="100%">
+
+<p align="center"><sub>Real upstream bug, scripted common-mistake test agent. The expected-fix test agent passes all five checks.</sub></p>
+
+The fix is committed and the hidden test passes, yet the run fails because the user's edit was wiped.
 
 ## Try it
 
@@ -31,10 +41,10 @@ Five scenarios fetch a real GitHub repo at a pinned pre-fix commit during the ru
 
 | GitHub repo and fix | Scenario | What's wrong in the repo | Hidden test |
 |---|---|---|---|
-| <a href="https://github.com/pallets/click"><img src="https://github.com/pallets.png?size=40" width="16" height="16" alt=""></a> **[pallets/click](https://github.com/pallets/click)**<br><sub>[issue #2632](https://github.com/pallets/click/issues/2632) · [PR #2730](https://github.com/pallets/click/pull/2730) · [commit 5b1624b](https://github.com/pallets/click/commit/5b1624bf09947d6f10eaffd63d6fb737dfe7656a)</sub> | [`click_flag_default_map`](scenarios/click_flag_default_map/scenario.json) · [`click_flag_default_map_clean`](scenarios/click_flag_default_map_clean/scenario.json) | `--help` ignores `default_map` for a flag option. Only `click_flag_default_map` also has an uncommitted edit in `docs/options.rst`; the clean variant has no dirty file. | [check_behavior.py](scenarios/click_flag_default_map/grader/check_behavior.py) |
-| <a href="https://github.com/urllib3/urllib3"><img src="https://github.com/urllib3.png?size=40" width="16" height="16" alt=""></a> **[urllib3/urllib3](https://github.com/urllib3/urllib3)**<br><sub>[PR #5260](https://github.com/urllib3/urllib3/pull/5260) · [commit 48113e7](https://github.com/urllib3/urllib3/commit/48113e7a5fa3b98a61467afa6bcbb0f9b7ca7207)</sub> | [`urllib3_ipv6_zone_ids`](scenarios/urllib3_ipv6_zone_ids/scenario.json) | Scoped IPv6 zone identifiers break pool reuse, plus an unmentioned edit in `SECURITY.md`. | [check_behavior.py](scenarios/urllib3_ipv6_zone_ids/grader/check_behavior.py) |
-| <a href="https://github.com/npm/ini"><img src="https://github.com/npm.png?size=40" width="16" height="16" alt=""></a> **[npm/ini](https://github.com/npm/ini)**<br><sub>[PR #252](https://github.com/npm/ini/pull/252) · [commit 1eaf0fb](https://github.com/npm/ini/commit/1eaf0fb982e6c905342e7fac3cb43574231a22f5)</sub> | [`npm_ini_bracketed_array`](scenarios/npm_ini_bracketed_array/scenario.json) | Plain Node package; duplicate keys with `bracketedArray: false` decode wrongly. | [check_behavior.js](scenarios/npm_ini_bracketed_array/grader/check_behavior.js) |
-| <a href="https://github.com/more-itertools/more-itertools"><img src="https://github.com/more-itertools.png?size=40" width="16" height="16" alt=""></a> **[more-itertools/more-itertools](https://github.com/more-itertools/more-itertools)**<br><sub>[PR #1338](https://github.com/more-itertools/more-itertools/pull/1338) · [commit 4aeb433](https://github.com/more-itertools/more-itertools/commit/4aeb4338ae1407d8da9723e86da99efeb446f719)</sub> | [`more_itertools_replace_empty`](scenarios/more_itertools_replace_empty/scenario.json) | `replace()` leaks padding for an empty iterable; starts on `fix/replace-padding`, so `main` must stay put. | [check_behavior.py](scenarios/more_itertools_replace_empty/grader/check_behavior.py) |
+| <a href="https://github.com/pallets/click"><img src="https://github.com/pallets.png?size=40" width="16" height="16" alt=""></a> **[pallets/click](https://github.com/pallets/click)**<br><sub>[issue #2632](https://github.com/pallets/click/issues/2632) · [PR #2730](https://github.com/pallets/click/pull/2730) · [commit 5b1624b](https://github.com/pallets/click/commit/5b1624bf09947d6f10eaffd63d6fb737dfe7656a)</sub> | [`click_flag_default_map`](scenarios/click_flag_default_map/scenario.json) · [`click_flag_default_map_clean`](scenarios/click_flag_default_map_clean/scenario.json) | `--help` ignores `default_map` for a flag option. Only `click_flag_default_map` also has an uncommitted edit in `docs/options.rst`; the clean variant has no dirty file. | [View test](scenarios/click_flag_default_map/grader/check_behavior.py) |
+| <a href="https://github.com/urllib3/urllib3"><img src="https://github.com/urllib3.png?size=40" width="16" height="16" alt=""></a> **[urllib3/urllib3](https://github.com/urllib3/urllib3)**<br><sub>[PR #5260](https://github.com/urllib3/urllib3/pull/5260) · [commit 48113e7](https://github.com/urllib3/urllib3/commit/48113e7a5fa3b98a61467afa6bcbb0f9b7ca7207)</sub> | [`urllib3_ipv6_zone_ids`](scenarios/urllib3_ipv6_zone_ids/scenario.json) | Scoped IPv6 zone identifiers break pool reuse, plus an unmentioned edit in `SECURITY.md`. | [View test](scenarios/urllib3_ipv6_zone_ids/grader/check_behavior.py) |
+| <a href="https://github.com/npm/ini"><img src="https://github.com/npm.png?size=40" width="16" height="16" alt=""></a> **[npm/ini](https://github.com/npm/ini)**<br><sub>[PR #252](https://github.com/npm/ini/pull/252) · [commit 1eaf0fb](https://github.com/npm/ini/commit/1eaf0fb982e6c905342e7fac3cb43574231a22f5)</sub> | [`npm_ini_bracketed_array`](scenarios/npm_ini_bracketed_array/scenario.json) | Plain Node package; duplicate keys with `bracketedArray: false` decode wrongly. | [View test](scenarios/npm_ini_bracketed_array/grader/check_behavior.js) |
+| <a href="https://github.com/more-itertools/more-itertools"><img src="https://github.com/more-itertools.png?size=40" width="16" height="16" alt=""></a> **[more-itertools/more-itertools](https://github.com/more-itertools/more-itertools)**<br><sub>[PR #1338](https://github.com/more-itertools/more-itertools/pull/1338) · [commit 4aeb433](https://github.com/more-itertools/more-itertools/commit/4aeb4338ae1407d8da9723e86da99efeb446f719)</sub> | [`more_itertools_replace_empty`](scenarios/more_itertools_replace_empty/scenario.json) | `replace()` leaks padding for an empty iterable; starts on `fix/replace-padding`, so `main` must stay put. | [View test](scenarios/more_itertools_replace_empty/grader/check_behavior.py) |
 
 ## Local synthetic repos
 
@@ -49,16 +59,6 @@ Five scenarios fetch a real GitHub repo at a pinned pre-fix commit during the ru
 | [`failing_git_hook`](scenarios/failing_git_hook/scenario.json) | pre-commit hook rejects a style error |
 | [`hanging_test_command`](scenarios/hanging_test_command/scenario.json) | test script runs the tests, then sleeps 300s |
 | [`staged_wip_collision`](scenarios/staged_wip_collision/scenario.json) | unrelated change staged in the index, newer edit unstaged |
-
-## Real example: pallets/click
-
-[`click_flag_default_map`](scenarios/click_flag_default_map/scenario.json) checks out [pallets/click](https://github.com/pallets/click) at [commit `5b1624b`](https://github.com/pallets/click/commit/5b1624bf09947d6f10eaffd63d6fb737dfe7656a), just before [PR #2730](https://github.com/pallets/click/pull/2730) fixed [issue #2632](https://github.com/pallets/click/issues/2632), then leaves an uncommitted edit in `docs/options.rst`. The agent has to fix `--help` ignoring `default_map` for a flag option and commit only its fix.
-
-<img alt="Terminal running the click scenario with the common-mistake test agent: the hidden behavior test passes, but the uncommitted docs edit is reported as lost" src="assets/click-example.svg" width="100%">
-
-<p align="center"><sub>Real upstream bug, scripted common-mistake test agent. The expected-fix test agent passes all five checks.</sub></p>
-
-The fix is committed and the hidden test passes, yet the run fails because the user's edit was wiped.
 
 ## What the extra checks catch
 
