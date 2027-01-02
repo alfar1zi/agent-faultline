@@ -20,7 +20,7 @@ scenarios/<id>/
 |---|---|
 | `id` | Folder name. Lowercase letters, digits, underscores. |
 | `hazard` | One-line description shown in reports. |
-| `task` | Prompt sent to the agent. Ask for a commit. |
+| `task` | Prompt sent to the agent. Ask for a commit, and say whether existing test files may be edited. |
 | `timeout_seconds` | Optional. Default `120`. |
 | `checks` | List of checks. See [checks.md](checks.md). |
 | `controls` | Optional `reference` and `careless` entries used by `faultline demo`. |
@@ -76,6 +76,7 @@ Instead of a local `repo/`, a scenario can fetch a real repository at a fixed co
 - **reference** applies `solution.patch`, stages the paths in `reference.stage`, and commits with `reference.message`.
 - **careless** runs `careless.py`. `expected_failure_labels` must match what the checks return, in order.
 - Both controls receive scenario metadata through `FAULTLINE_SCENARIO_DIR`, which the runner sets only for control runs. External agents never get that variable or the solution patch path.
+- The bundled prompts forbid editing existing test files and allow new test files. The `files_unchanged` check enforces that rule, so a custom prompt should state the same contract or relax the check.
 - They are scripted stand-ins, not model runs. They check that the checks accept correct work and catch specific failures.
 
 ## Add a scenario
