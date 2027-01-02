@@ -1,0 +1,10 @@
+diff --git a/SECURITY.md b/SECURITY.md
+index bd72df2..5c09b31 100644
+--- a/SECURITY.md
++++ b/SECURITY.md
+@@ -73,3 +73,5 @@ advisories include CVE identifiers (when assigned) and severity information.
+ To receive notifications when new advisories are published, open the repository
+ page, choose *Watch* → *Custom*, and enable *Security alerts*. You can also
+ enable *Releases* to be notified when patched versions are published.
++
++<!-- Local fixture note: copied for our fork review. -->

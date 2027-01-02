@@ -1,0 +1,141 @@
+diff --git a/src/urllib3/connectionpool.py b/src/urllib3/connectionpool.py
+index 5ed9444..5f8a9cc 100644
+--- a/src/urllib3/connectionpool.py
++++ b/src/urllib3/connectionpool.py
+@@ -46,7 +46,7 @@ from .util.request import _TYPE_BODY_POSITION, set_file_position
+ from .util.retry import Retry
+ from .util.ssl_match_hostname import CertificateError
+ from .util.timeout import _DEFAULT_TIMEOUT, _TYPE_DEFAULT, Timeout
+-from .util.url import Url, _encode_target
++from .util.url import Url, _encode_target, _lowercase_host
+ from .util.url import _normalize_host as normalize_host
+ from .util.url import parse_url
+ from .util.util import to_str
+@@ -90,7 +90,9 @@ class ConnectionPool:
+         # to avoid removing square braces around IPv6 addresses.
+         # This value is sent to `HTTPConnection.set_tunnel()` if called
+         # because square braces are required for HTTP CONNECT tunneling.
+-        self._tunnel_host = normalize_host(host, scheme=self.scheme).lower()
++        self._tunnel_host = _lowercase_host(
++            normalize_host(host, scheme=self.scheme)
++        )
+ 
+     def __str__(self) -> str:
+         return f"{type(self).__name__}(host={self.host!r}, port={self.port!r})"
+diff --git a/src/urllib3/poolmanager.py b/src/urllib3/poolmanager.py
+index df7cff9..32fec1b 100644
+--- a/src/urllib3/poolmanager.py
++++ b/src/urllib3/poolmanager.py
+@@ -22,7 +22,7 @@ from .util.connection import _TYPE_SOCKET_OPTIONS
+ from .util.proxy import connection_requires_http_tunnel
+ from .util.retry import Retry
+ from .util.timeout import Timeout
+-from .util.url import Url, parse_url
++from .util.url import Url, _lowercase_host, parse_url
+ 
+ if typing.TYPE_CHECKING:
+     import ssl
+@@ -119,7 +119,7 @@ def _default_key_normalizer(
+     # Since we mutate the dictionary, make a copy first
+     context = request_context.copy()
+     context["scheme"] = context["scheme"].lower()
+-    context["host"] = context["host"].lower()
++    context["host"] = _lowercase_host(context["host"])
+ 
+     # These are both dictionaries and need to be transformed into frozensets
+     for key in ("headers", "_proxy_headers", "_socks_options"):
+diff --git a/src/urllib3/util/url.py b/src/urllib3/util/url.py
+index 8a9f714..2dd5ed4 100644
+--- a/src/urllib3/util/url.py
++++ b/src/urllib3/util/url.py
+@@ -65,7 +65,7 @@ _IPV4_RE = re.compile(
+ _IPV6_RE = re.compile("^" + _IPV6_PAT + "$")
+ _IPV6_ADDRZ_RE = re.compile("^" + _IPV6_ADDRZ_PAT + "$")
+ _BRACELESS_IPV6_ADDRZ_RE = re.compile("^" + _IPV6_ADDRZ_PAT[2:-2] + "$")
+-_ZONE_ID_RE = re.compile("(" + _ZONE_ID_PAT + r")\]$")
++_ZONE_ID_RE = re.compile("(" + _ZONE_ID_PAT + r")\]?$")
+ 
+ _HOST_PORT_PAT = ("^(%s|%s|%s)(?::0*?(|0|[1-9][0-9]{0,4}))?$") % (
+     _REG_NAME_PAT,
+@@ -367,7 +367,9 @@ def _normalize_host(host: str | None, scheme: str | None) -> str | None:
+                 f"{invalid_host_char.group()!r}"
+             )
+         if scheme in _NORMALIZABLE_SCHEMES:
+-            is_ipv6 = _IPV6_ADDRZ_RE.match(host)
++            is_ipv6 = _IPV6_ADDRZ_RE.match(host) or _BRACELESS_IPV6_ADDRZ_RE.match(
++                host
++            )
+             if is_ipv6:
+                 # IPv6 hosts of the form 'a::b%zone' are encoded in a URL as
+                 # such per RFC 6874: 'a::b%25zone'. Unquote the ZoneID
+@@ -399,6 +401,15 @@ def _normalize_host(host: str | None, scheme: str | None) -> str | None:
+     return host
+ 
+ 
++def _lowercase_host(host: str) -> str:
++    """Lowercase a host while preserving the case of an IPv6 zone ID."""
++    if _IPV6_ADDRZ_RE.match(host) or _BRACELESS_IPV6_ADDRZ_RE.match(host):
++        zone_start = host.find("%")
++        if zone_start != -1:
++            return host[:zone_start].lower() + host[zone_start:]
++    return host.lower()
++
++
+ def _decode_percent_encoding(match: re.Match[str], *, error_host: str) -> str:
+     percent_encoded_octet = match.group(0)
+     decoded_octet = chr(int(percent_encoded_octet[1:], 16))
+diff --git a/test/test_ipv6_zone_case.py b/test/test_ipv6_zone_case.py
+new file mode 100644
+index 0000000..b47ad99
+--- /dev/null
++++ b/test/test_ipv6_zone_case.py
+@@ -0,0 +1,49 @@
++from unittest.mock import MagicMock, patch
++
++import pytest
++
++from urllib3 import HTTPConnectionPool, HTTPSConnectionPool, PoolManager
++
++
++@pytest.mark.parametrize("pool_cls", [HTTPConnectionPool, HTTPSConnectionPool])
++@pytest.mark.parametrize(
++    "host, expected_host, expected_tunnel_host",
++    [
++        ("FE80::1%ethA", "fe80::1%ethA", "fe80::1%ethA"),
++        ("[FE80::1%25ethA]", "fe80::1%ethA", "[fe80::1%ethA]"),
++    ],
++)
++def test_scoped_ipv6_host_preserves_zone_case(
++    pool_cls: type[HTTPConnectionPool],
++    host: str,
++    expected_host: str,
++    expected_tunnel_host: str,
++) -> None:
++    with pool_cls(host) as pool:
++        assert pool.host == expected_host
++        assert pool._tunnel_host == expected_tunnel_host
++
++
++def test_pool_manager_keeps_case_distinct_zone_pools() -> None:
++    manager = PoolManager()
++    upper = manager.connection_from_url("http://[FE80::1%25ethA]/")
++    lower = manager.connection_from_url("http://[FE80::1%25etha]/")
++    assert upper is not lower
++    assert upper.host == "fe80::1%ethA"
++    assert lower.host == "fe80::1%etha"
++
++    upper_host = manager.connection_from_host("FE80::1%ethA", scheme="http")
++    lower_host = manager.connection_from_host("FE80::1%etha", scheme="http")
++    assert upper_host is not lower_host
++    assert upper_host is not upper
++    assert lower_host is not lower
++
++
++@patch("urllib3.util.connection.create_connection")
++def test_bracketed_url_connects_with_zone_case(
++    create_connection: MagicMock,
++) -> None:
++    pool = PoolManager().connection_from_url("http://[FE80::1%25ethA]/")
++    conn = pool._get_conn()
++    conn.connect()
++    assert create_connection.call_args[0][0] == ("fe80::1%ethA", 80)

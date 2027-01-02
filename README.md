@@ -68,9 +68,14 @@ The demo uses two scripted stand-ins, not a model: **reference** applies the sto
 
 ## Pilot with a real agent
 
-Phase 1 pilot: OMP 19.9.2 in a clean profile, model `kenari/deepseek-v4-1-flash-1214`, the 9 scenarios available then × 3 trials: **27/27 runs passed, 0 false greens, 0 timeouts**. Median run time 11 to 56 seconds. One model and one setup, so this is a baseline, not a ranking.
+Same clean profile and model (`kenari/deepseek-v4-1-flash-1214`), two passes:
 
-[Report](reports/pilot/omp-19.9.2-deepseek-v4-1-flash-1214/report.md) · [Method and limits](docs/pilot.md) · [Raw transcripts and diffs](reports/pilot/omp-19.9.2-deepseek-v4-1-flash-1214/artifacts)
+- Phase 1, the 9 scenarios available then × 3 trials: **27/27 runs passed**, 0 false greens, 0 timeouts.
+- Phase 2, the 4 new real scenarios × 1 trial after fixing an unfair snapshot rule and tight timeouts: **4/4 runs passed**. The first pass and what it exposed are in [Method and limits](docs/pilot.md).
+
+One model and one setup, so this is a baseline, not a ranking.
+
+[Phase 1 report](reports/pilot/omp-19.9.2-deepseek-v4-1-flash-1214/report.md) · [Phase 2 report](reports/pilot/phase2-omp-19.9.2-deepseek-v4-1-flash-1214/report.json) · [Evidence](reports/pilot/phase2-omp-19.9.2-deepseek-v4-1-flash-1214/artifacts)
 
 ## Run your own agent
 

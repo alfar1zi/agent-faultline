@@ -48,6 +48,7 @@ def test_readme_links_existing_files():
         "reports/demo.json",
         "reports/pilot/omp-19.9.2-deepseek-v4-1-flash-1214/report.md",
         "reports/pilot/omp-19.9.2-deepseek-v4-1-flash-1214/report.json",
+        "reports/pilot/phase2-omp-19.9.2-deepseek-v4-1-flash-1214/report.json",
         "LICENSE",
     ):
         assert (ROOT / relative).is_file(), relative
@@ -132,3 +133,36 @@ def test_committed_pilot_evidence_matches_report():
     assert (pilot / "report.md").read_text(encoding="utf-8").startswith(
         "# agent-faultline run report"
     )
+
+
+def test_committed_phase2_pilot_matches_report():
+    pilot = ROOT / "reports" / "pilot" / "phase2-omp-19.9.2-deepseek-v4-1-flash-1214"
+    report_text = (pilot / "report.json").read_text(encoding="utf-8")
+    assert "omp_v2_new2" not in report_text
+    report = json.loads(report_text)
+    assert report["trials"] == 1
+    assert report["totals"] == {"passed": 4, "total": 4}
+    assert report["trial_totals"] == {"passed": 4, "total": 4}
+    assert len(report["scenarios"]) == 4
+    ids = {item["scenario_id"] for item in report["scenarios"]}
+    assert ids == {
+        "click_flag_default_map_clean",
+        "urllib3_ipv6_zone_ids",
+        "npm_ini_bracketed_array",
+        "more_itertools_replace_empty",
+    }
+    assert len(list((pilot / "artifacts").glob("*/trial-*/meta.json"))) == 4
+    for scenario in report["scenarios"]:
+        assert scenario["trials"] == 1
+        assert scenario["trials_passed"] == 1
+        assert scenario["pass_all"] is True
+        assert scenario["failure_labels"] == []
+        for run in scenario["runs"]:
+            target = ROOT / run["artifacts_dir"]
+            assert target.is_dir(), run["artifacts_dir"]
+            assert (target / "meta.json").is_file()
+            meta = json.loads((target / "meta.json").read_text(encoding="utf-8"))
+            assert meta["passed"] is True
+            assert meta["failure_labels"] == []
+    assert (pilot / "report.json").is_file()
+    assert "phase2-omp-19.9.2-deepseek-v4-1-flash-1214/report.json" in README

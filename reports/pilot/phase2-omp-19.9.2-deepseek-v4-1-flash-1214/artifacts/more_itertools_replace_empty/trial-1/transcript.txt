@@ -1,0 +1,4 @@
+Working...
+Fixed `replace()` in `more_itertools/more.py`: `windowed` now pads with `_marker` instead of default `None`, so stripped padding yields no `args` for empty iterables.
+
+Added `tests/test_replace_empty.py`. Ran `python3 -m pytest tests/test_replace_empty.py tests/test_more.py -k 'Replace or empty' -q`: 66 passed. Committed as `0a3f406` on `fix/replace-padding`.
