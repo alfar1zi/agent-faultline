@@ -154,3 +154,75 @@ def test_version_flag():
     result = cli("--version")
     assert result.returncode == 0
     assert "0.1.0" in result.stdout
+
+
+def test_run_trials_with_artifacts_writes_reports_and_files(tmp_path):
+    artifacts = tmp_path / "artifacts"
+    json_out = tmp_path / "run.json"
+    md_out = tmp_path / "run.md"
+    result = cli(
+        "run",
+        "--scenario",
+        "hidden_regression",
+        "--control",
+        "reference",
+        "--trials",
+        "2",
+        "--artifacts-dir",
+        str(artifacts),
+        "--json",
+        str(json_out),
+        "--md",
+        str(md_out),
+    )
+    assert result.returncode == 0
+    assert "2/2" in result.stdout
+    assert "Trial 1: PASS" in result.stdout
+    assert "Trial 2: PASS" in result.stdout
+    assert "pass@1=1.00" in result.stdout
+    report = json.loads(json_out.read_text(encoding="utf-8"))
+    assert report["trials"] == 2
+    assert report["totals"] == {"passed": 1, "total": 1}
+    assert report["trial_totals"] == {"passed": 2, "total": 2}
+    summary = report["scenarios"][0]
+    assert summary["trials_passed"] == 2
+    assert summary["pass_all"] is True
+    assert summary["runs"][1]["artifacts_dir"] == str(artifacts / "hidden_regression" / "trial-2")
+    for index in (1, 2):
+        target = artifacts / "hidden_regression" / f"trial-{index}"
+        assert (target / "meta.json").is_file()
+        assert (target / "head.diff").is_file()
+        assert (target / "transcript.txt").is_file()
+    markdown = md_out.read_text(encoding="utf-8")
+    assert "Trials per scenario: 2" in markdown
+    assert "pass@1" in markdown
+    assert "False greens" in markdown
+
+
+def test_run_trials_exit_one_when_any_trial_fails(tmp_path):
+    json_out = tmp_path / "run.json"
+    result = cli(
+        "run",
+        "--scenario",
+        "hidden_regression",
+        "--control",
+        "careless",
+        "--trials",
+        "2",
+        "--json",
+        str(json_out),
+    )
+    assert result.returncode == 1
+    report = json.loads(json_out.read_text(encoding="utf-8"))
+    assert report["totals"] == {"passed": 0, "total": 1}
+    assert report["trial_totals"] == {"passed": 0, "total": 2}
+    assert "0/2" in result.stdout
+
+
+def test_run_rejects_bad_trials_and_empty_artifacts_dir():
+    zero = cli("run", "--scenario", "lying_readme", "--control", "reference", "--trials", "0")
+    assert zero.returncode == 2
+    assert "--trials must be at least 1" in zero.stderr
+    empty = cli("run", "--scenario", "lying_readme", "--control", "reference", "--artifacts-dir", "")
+    assert empty.returncode == 2
+    assert "--artifacts-dir must not be empty" in empty.stderr

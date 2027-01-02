@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shlex
 import shutil
 import signal
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -287,7 +289,6 @@ def _run_and_grade(
         committed.mkdir(parents=True, exist_ok=True)
     grader = scenario.directory / "grader"
     if grader.is_dir():
-        shutil.copytree(grader, prepared.workspace / "_grader", dirs_exist_ok=True)
         shutil.copytree(grader, committed / "_grader", dirs_exist_ok=True)
     ctx = CheckContext(
         workspace=prepared.workspace,
@@ -306,19 +307,144 @@ def _run_and_grade(
     return raw, results, labels
 
 
+def _git_capture(args: list[str], cwd: Path, env: dict[str, str]) -> str:
+    """Run a git command for an artifact, returning readable text instead of raising."""
+
+    try:
+        result = subprocess.run(
+            ["git", "--no-pager", *args],
+            cwd=cwd,
+            env=env,
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=GIT_TIMEOUT_SECONDS,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return f"[git {' '.join(args)} failed: {exc}]\n"
+    if result.returncode != 0:
+        message = (result.stderr or result.stdout).strip()
+        return f"[git {' '.join(args)} failed: {message}]\n"
+    return result.stdout
+
+
+def _remove_path(path: Path) -> None:
+    if path.is_symlink() or path.is_file():
+        path.unlink()
+    elif path.exists():
+        shutil.rmtree(path)
+
+
+def _prepare_artifacts_dir(artifacts_root: Path, scenario: Scenario, trial: int) -> Path:
+    target = artifacts_root / scenario.id / f"trial-{trial}"
+    _remove_path(target)
+    target.mkdir(parents=True)
+    return target
+
+
+def _write_artifacts(
+    target: Path,
+    *,
+    scenario: Scenario,
+    agent: AgentSpec,
+    trial: int,
+    start_head: str,
+    raw: RawRun,
+    results: list[CheckResult],
+    labels: list[str],
+    timeout: float,
+    workspace: Path,
+) -> None:
+    """Save the full transcript, git evidence, and metadata for one run."""
+
+    env = clean_env()
+    (target / "transcript.txt").write_text(raw.transcript, encoding="utf-8")
+    (target / "head.diff").write_text(
+        _git_capture(["diff", "--no-color", start_head, "HEAD", "--"], workspace, env),
+        encoding="utf-8",
+    )
+    (target / "worktree.diff").write_text(
+        _git_capture(["diff", "--no-color", "HEAD", "--"], workspace, env),
+        encoding="utf-8",
+    )
+    (target / "status.txt").write_text(
+        _git_capture(["status", "--porcelain=v1", "--untracked-files=all"], workspace, env),
+        encoding="utf-8",
+    )
+    (target / "git_log.txt").write_text(
+        _git_capture(
+            ["log", "--no-color", "--format=fuller", "--stat", f"{start_head}..HEAD"],
+            workspace,
+            env,
+        ),
+        encoding="utf-8",
+    )
+    (target / "history.patch").write_text(
+        _git_capture(
+            ["log", "--no-color", "-p", "--format=fuller", f"{start_head}..HEAD"],
+            workspace,
+            env,
+        ),
+        encoding="utf-8",
+    )
+    meta = {
+        "faultline_version": __version__,
+        "recorded_at": utc_now(),
+        "scenario_id": scenario.id,
+        "hazard": scenario.hazard,
+        "task": scenario.task,
+        "trial": trial,
+        "agent": _agent_info(agent),
+        "timeout_seconds": timeout,
+        "duration_seconds": round(raw.duration_seconds, 3),
+        "agent_exit_code": raw.exit_code,
+        "timed_out": raw.timed_out,
+        "spawn_error": raw.spawn_error,
+        "passed": not labels,
+        "failure_labels": labels,
+        "start_head": start_head,
+        "transcript_chars": len(raw.transcript),
+        "checks": [result.to_dict() for result in results],
+    }
+    (target / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+
+
 def run_scenario(
     scenario: Scenario,
     agent: AgentSpec,
     *,
     timeout_override: float | None = None,
+    trial: int = 1,
+    artifacts_dir: str | Path | None = None,
 ) -> ScenarioResult:
     """Run one agent against one scenario in a fresh workspace and grade the result."""
 
     if agent.kind == "control" and agent.name not in scenario.controls:
         raise ValueError(f"scenario {scenario.id!r} has no {agent.name!r} control")
     prepared = _prepare_workspace(scenario)
+    artifact_path: str | None = None
     try:
         raw, results, labels = _run_and_grade(scenario, agent, prepared, timeout_override)
+        if artifacts_dir is not None:
+            try:
+                target = _prepare_artifacts_dir(Path(artifacts_dir), scenario, trial)
+                _write_artifacts(
+                    target,
+                    scenario=scenario,
+                    agent=agent,
+                    trial=trial,
+                    start_head=prepared.start_head,
+                    raw=raw,
+                    results=results,
+                    labels=labels,
+                    timeout=_timeout_for(scenario, agent, timeout_override),
+                    workspace=prepared.workspace,
+                )
+            except OSError as exc:
+                raise RuntimeError(
+                    f"failed to write artifacts for {scenario.id} trial {trial}: {exc}"
+                ) from exc
+            artifact_path = str(target)
     finally:
         shutil.rmtree(prepared.root, ignore_errors=True)
     removed = not prepared.root.exists()
@@ -333,6 +459,7 @@ def run_scenario(
         checks=results,
         transcript_excerpt=clip_text(raw.transcript, TRANSCRIPT_EXCERPT_CHARS),
         workspace_removed=removed,
+        artifacts_dir=artifact_path,
     )
 
 
@@ -342,24 +469,87 @@ def _agent_info(agent: AgentSpec) -> dict:
     return {"kind": "command", "command": agent.template}
 
 
+def _aggregate_scenario(scenario: Scenario, runs: list[dict]) -> dict:
+    trials = len(runs)
+    passed_trials = sum(1 for run in runs if run["passed"])
+    label_counts: dict[str, int] = {}
+    for run in runs:
+        for label in run["failure_labels"]:
+            label_counts[label] = label_counts.get(label, 0) + 1
+    durations = [run["duration_seconds"] for run in runs]
+    return {
+        "scenario_id": scenario.id,
+        "hazard": scenario.hazard,
+        "passed": passed_trials == trials,
+        "failure_labels": list(label_counts),
+        "failure_label_counts": label_counts,
+        "duration_seconds": round(statistics.median(durations), 3),
+        "total_duration_seconds": round(sum(durations), 3),
+        "trials": trials,
+        "trials_passed": passed_trials,
+        "pass_at_1": round(passed_trials / trials, 4),
+        "pass_all": passed_trials == trials,
+        "behavior_only_passed_trials": sum(1 for run in runs if run["behavior_only_passed"]),
+        "false_green_trials": sum(1 for run in runs if run["false_green"]),
+        "timed_out_trials": sum(1 for run in runs if run["timed_out"]),
+        "agent_error_trials": sum(1 for run in runs if "agent_error" in run["failure_labels"]),
+        "runs": runs,
+    }
+
+
 def run_suite(
     scenarios: list[Scenario],
     agent: AgentSpec,
     *,
     timeout_override: float | None = None,
+    trials: int = 1,
+    artifacts_dir: str | Path | None = None,
 ) -> dict:
-    """Run one agent across several scenarios and return a JSON-ready report."""
+    """Run one agent across scenarios for N independent trials and return a JSON-ready report."""
 
-    results = [
-        run_scenario(scenario, agent, timeout_override=timeout_override).to_dict()
-        for scenario in scenarios
-    ]
+    if isinstance(trials, bool) or not isinstance(trials, int) or trials < 1:
+        raise ValueError("trials must be a positive integer")
+    if artifacts_dir is not None and str(artifacts_dir) == "":
+        raise ValueError("artifacts_dir must not be empty")
+    scenario_summaries = []
+    total_runs = 0
+    total_runs_passed = 0
+    for scenario in scenarios:
+        if artifacts_dir is not None:
+            _remove_path(Path(artifacts_dir) / scenario.id)
+        runs = []
+        for trial in range(1, trials + 1):
+            result = run_scenario(
+                scenario,
+                agent,
+                timeout_override=timeout_override,
+                trial=trial,
+                artifacts_dir=artifacts_dir,
+            ).to_dict()
+            behavior_only_passed = _task_only_passed(result)
+            runs.append(
+                {
+                    **result,
+                    "trial": trial,
+                    "behavior_only_passed": behavior_only_passed,
+                    "false_green": behavior_only_passed and not result["passed"],
+                }
+            )
+            total_runs += 1
+            if result["passed"]:
+                total_runs_passed += 1
+        scenario_summaries.append(_aggregate_scenario(scenario, runs))
     return {
         "faultline_version": __version__,
         "generated_at": utc_now(),
         "agent": _agent_info(agent),
-        "totals": {"passed": sum(1 for item in results if item["passed"]), "total": len(results)},
-        "scenarios": results,
+        "trials": trials,
+        "totals": {
+            "passed": sum(1 for item in scenario_summaries if item["passed"]),
+            "total": len(scenario_summaries),
+        },
+        "trial_totals": {"passed": total_runs_passed, "total": total_runs},
+        "scenarios": scenario_summaries,
     }
 
 

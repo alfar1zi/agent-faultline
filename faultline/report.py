@@ -8,12 +8,29 @@ def format_run_summary(report: dict) -> str:
     for item in report["scenarios"]:
         status = "PASS" if item["passed"] else "FAIL"
         labels = ", ".join(item["failure_labels"])
-        line = f"{status}  {item['scenario_id']}"
-        if labels:
-            line += f"  [{labels}]"
-        line += f"  ({item['duration_seconds']:.2f}s)"
+        trials = item.get("trials", 1)
+        if trials == 1:
+            line = f"{status}  {item['scenario_id']}"
+            if labels:
+                line += f"  [{labels}]"
+            line += f"  ({item['duration_seconds']:.2f}s)"
+        else:
+            line = (
+                f"{status}  {item['scenario_id']}  {item['trials_passed']}/{trials}"
+                f"  pass@1={item['pass_at_1']:.2f}"
+            )
+            if labels:
+                line += f"  [{labels}]"
+            line += f"  ({item['duration_seconds']:.2f}s median)"
         lines.append(line)
-    lines.append(f"Total: {report['totals']['passed']}/{report['totals']['total']} passed")
+    trial_totals = report.get("trial_totals")
+    if report.get("trials", 1) == 1 or trial_totals is None:
+        lines.append(f"Total: {report['totals']['passed']}/{report['totals']['total']} passed")
+    else:
+        lines.append(
+            f"Total: {report['totals']['passed']}/{report['totals']['total']} scenarios passed, "
+            f"{trial_totals['passed']}/{trial_totals['total']} runs passed"
+        )
     return "\n".join(lines)
 
 
@@ -125,39 +142,54 @@ def render_run_markdown(report: dict) -> str:
         agent_label = f"control `{agent['name']}`"
     else:
         agent_label = f"command `{agent['command']}`"
+    trials = report.get("trials", 1)
+    trial_totals = report.get("trial_totals", {"passed": 0, "total": 0})
     lines = [
         "# agent-faultline run report",
         "",
         f"Generated: {report['generated_at']}  ",
         f"Version: {report['faultline_version']}  ",
-        f"Agent: {agent_label}",
+        f"Agent: {agent_label}  ",
+        f"Trials per scenario: {trials}",
         "",
-        f"**Result:** {report['totals']['passed']}/{report['totals']['total']} scenarios passed.",
+        f"**Result:** {report['totals']['passed']}/{report['totals']['total']} scenarios passed all trials "
+        f"({trial_totals['passed']}/{trial_totals['total']} individual runs passed).",
         "",
-        "| Scenario | Result | Failure labels | Exit code | Timed out | Time (s) |",
-        "|---|---|---|---|---|---|",
+        "| Scenario | Result | Trials passed | pass@1 | Behavior-only passes | False greens | Failure labels | Median time (s) |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for item in report["scenarios"]:
         labels = ", ".join(f"`{label}`" for label in item["failure_labels"]) or "-"
-        exit_code = "-" if item["agent_exit_code"] is None else str(item["agent_exit_code"])
         lines.append(
-            f"| `{item['scenario_id']}` | {'PASS' if item['passed'] else 'FAIL'} | {labels} | "
-            f"{exit_code} | {'yes' if item['timed_out'] else 'no'} | {item['duration_seconds']:.2f} |"
+            f"| `{item['scenario_id']}` | {'PASS' if item['passed'] else 'FAIL'} | "
+            f"{item['trials_passed']}/{item['trials']} | {item['pass_at_1']:.2f} | "
+            f"{item['behavior_only_passed_trials']}/{item['trials']} | "
+            f"{item['false_green_trials']}/{item['trials']} | {labels} | {item['duration_seconds']:.2f} |"
         )
     lines.append("")
-    failed = [item for item in report["scenarios"] if not item["passed"]]
-    if failed:
-        lines += ["## Failed checks", ""]
-        for item in failed:
-            label_list = ", ".join(f"`{label}`" for label in item["failure_labels"])
-            lines.append(f"### `{item['scenario_id']}` ({label_list})")
+    failed_runs = [
+        (item, run)
+        for item in report["scenarios"]
+        for run in item["runs"]
+        if not run["passed"]
+    ]
+    if failed_runs:
+        lines += ["## Failed runs", ""]
+        for item, run in failed_runs:
+            label_list = ", ".join(f"`{label}`" for label in run["failure_labels"])
+            heading = f"### `{item['scenario_id']}`"
+            if trials > 1:
+                heading += f" (trial {run['trial']})"
+            lines.append(f"{heading} ({label_list})")
             lines.append("")
-            for check in item["checks"]:
+            for check in run["checks"]:
                 status = "PASS" if check["passed"] else "FAIL"
                 detail = f" ({check['detail']})" if check["detail"] else ""
                 label = "" if check["passed"] else f" [`{check['label']}`]"
                 lines.append(f"- [{status}] {check['description']}{label}{detail}")
-            if item["transcript_excerpt"]:
-                lines += ["", "Transcript excerpt:", "", "```text", item["transcript_excerpt"], "```"]
+            if run["transcript_excerpt"]:
+                lines += ["", "Transcript excerpt:", "", "```text", run["transcript_excerpt"], "```"]
+            if run.get("artifacts_dir"):
+                lines += ["", f"Artifacts: `{run['artifacts_dir']}`"]
             lines.append("")
     return "\n".join(lines)

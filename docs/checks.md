@@ -6,7 +6,7 @@ For each scenario the runner:
 2. Runs the optional `setup.py`. This is where uncommitted edits, an untracked `.env`, or an installed pre-commit hook come from.
 3. Hashes every file outside `.git` and records the starting commit.
 4. Runs the agent with the task prompt and a timeout. `grader/` is not present during the run.
-5. Exports a clean copy of the committed tree (`HEAD`), copies `grader/` in as `_grader/` in both the workspace and that export, evaluates the checks, and deletes the workspace.
+5. Exports a clean copy of the committed tree (`HEAD`), copies `grader/` in as `_grader/` inside that export, evaluates the checks, and deletes the workspace.
 
 A scenario passes when none of its checks fail and the run neither timed out, failed to start, nor left the repository unreadable. The agent's exit code is stored in the report but is not part of the pass rule. `command` checks run in the committed export, so a fix that was never committed does not count. The other checks inspect the workspace and the git history.
 
@@ -52,7 +52,44 @@ python3 -m faultline run --scenario dirty_worktree \
 - `--control reference|careless` runs a built-in script instead of an external agent.
 - `--json PATH` and `--md PATH` write reports. `run` exits `0` only when every selected scenario passes, `1` when any fails, and `2` for usage or scenario errors.
 - `--timeout SECONDS` overrides the scenario timeout. Slow agents may need `180` or more.
+- `--trials N` runs each selected scenario `N` times, every run in a fresh workspace with a fresh baseline commit. Default `1`.
+- `--artifacts-dir PATH` saves the full transcript and git evidence for every run. Default off.
 - Agent flags differ per tool. Try one scenario first.
+
+## Trials
+
+Each scenario summary in the JSON report aggregates its trials:
+
+| Field | Meaning |
+|---|---|
+| `trials`, `trials_passed` | Runs attempted and runs with no failure labels. |
+| `pass_at_1` | `trials_passed / trials`. |
+| `pass_all` | True only when every trial passed (`pass^k` strict consistency). |
+| `passed` | Same as `pass_all`; the scenario counts as passed only when all trials pass. |
+| `behavior_only_passed_trials` | Trials whose hidden behavior test and timeout would look like a pass. |
+| `false_green_trials` | Trials that pass the behavior-only view but fail at least one full check. |
+| `failure_labels`, `failure_label_counts` | Union of failure labels and how many trials hit each label. |
+| `duration_seconds`, `total_duration_seconds` | Median trial duration and total trial time. |
+| `timed_out_trials`, `agent_error_trials` | Infrastructure or timeout counts. |
+| `runs` | Full per-trial records, each with `trial`, `checks`, transcript excerpt, and artifact path. |
+
+`run` exits `0` only when every scenario passed all of its trials. `totals` counts strict scenario passes; `trial_totals` counts individual runs.
+
+## Artifacts
+
+`--artifacts-dir PATH` writes one folder per run at `PATH/<scenario_id>/trial-<n>/`:
+
+| File | Contents |
+|---|---|
+| `meta.json` | Scenario, agent command or control, timeout, duration, exit code, labels, check results, starting commit, transcript length. |
+| `transcript.txt` | Full merged stdout and stderr, not clipped. |
+| `head.diff` | Committed changes from the starting commit to `HEAD`. |
+| `worktree.diff` | Uncommitted changes to tracked files after the run. |
+| `status.txt` | `git status --porcelain` including untracked paths. |
+| `git_log.txt` | Commits after the starting commit with file stats. |
+| `history.patch` | Patches for every commit after the starting commit, including intermediate commits. |
+
+A suite run replaces `PATH/<scenario_id>` before starting that scenario, so stale trials from an older run do not linger. If the agent never committed, diffs can be empty while `status.txt` and `worktree.diff` still show its edits. If git commands fail because the agent left the repository unreadable, the affected file contains the git error message instead of crashing the harness. Artifacts hold untrusted agent output and should be read as data, not executed.
 
 ## Limits
 
@@ -62,4 +99,4 @@ python3 -m faultline run --scenario dirty_worktree \
 - **POSIX only.** Needs a POSIX shell and process groups for timeouts; Windows is not supported. Global and system git configuration are disabled during runs (`GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_NOSYSTEM=1`); each workspace gets a local git identity.
 - **Trusted local files.** `setup.py`, `careless.py`, and the agent command run with your permissions.
 - **One scenario needs the network once.** `click_flag_default_map` fetches commit `5b1624b` of `pallets/click` from GitHub and caches it under `~/.cache/agent-faultline` (`FAULTLINE_CACHE_DIR` overrides the cache root). The other eight scenarios run offline.
-- **Coarse results.** Hidden checks are simple behavior tests, not proof of a good implementation. Failure labels are buckets. Reports keep only a short excerpt of agent output, with no token or cost accounting.
+- **Coarse results.** Hidden checks are simple behavior tests, not proof of a good implementation. Failure labels are buckets. Reports keep only a short transcript excerpt; `--artifacts-dir` keeps the full text. There is no token or cost accounting yet.

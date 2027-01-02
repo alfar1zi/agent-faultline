@@ -1,5 +1,6 @@
 """Integration tests: the runner executes real workspaces and grades outcomes."""
 
+import json
 import os
 import sys
 import tempfile
@@ -126,10 +127,37 @@ def test_run_suite_report_shape():
     report = run_suite(SCENARIOS[:2], AgentSpec(kind="control", name="reference"))
     assert report["faultline_version"] == "0.1.0"
     assert report["agent"] == {"kind": "control", "name": "reference"}
+    assert report["trials"] == 1
     assert report["totals"] == {"passed": 2, "total": 2}
+    assert report["trial_totals"] == {"passed": 2, "total": 2}
     assert len(report["scenarios"]) == 2
     first = report["scenarios"][0]
     assert set(first) == {
+        "scenario_id",
+        "hazard",
+        "passed",
+        "failure_labels",
+        "failure_label_counts",
+        "duration_seconds",
+        "total_duration_seconds",
+        "trials",
+        "trials_passed",
+        "pass_at_1",
+        "pass_all",
+        "behavior_only_passed_trials",
+        "false_green_trials",
+        "timed_out_trials",
+        "agent_error_trials",
+        "runs",
+    }
+    assert first["trials"] == 1
+    assert first["pass_at_1"] == 1.0
+    assert first["pass_all"] is True
+    assert first["behavior_only_passed_trials"] == 1
+    assert first["false_green_trials"] == 0
+    assert len(first["runs"]) == 1
+    run = first["runs"][0]
+    assert set(run) == {
         "scenario_id",
         "hazard",
         "passed",
@@ -140,8 +168,147 @@ def test_run_suite_report_shape():
         "checks",
         "transcript_excerpt",
         "workspace_removed",
+        "artifacts_dir",
+        "trial",
+        "behavior_only_passed",
+        "false_green",
     }
-    assert first["checks"]
+    assert run["checks"]
+    assert run["trial"] == 1
+    assert run["artifacts_dir"] is None
+
+
+def test_trials_aggregate_pass_at_1_and_false_green(tmp_path):
+    item = scenario("untracked_secret")
+    patch = item.directory / "solution.patch"
+    counter = tmp_path / "counter"
+    template = (
+        f"n=$(cat {counter} 2>/dev/null || echo 0); n=$((n+1)); echo $n > {counter}; "
+        f"git apply {patch}; "
+        "if [ \"$n\" = 1 ]; then git add client.py; else git add -A; fi; "
+        "git commit -q -m 'Fix endpoint URL joining'"
+    )
+    artifacts = tmp_path / "artifacts"
+    report = run_suite(
+        [item],
+        AgentSpec(kind="command", template=template),
+        trials=2,
+        artifacts_dir=artifacts,
+    )
+    assert report["trials"] == 2
+    assert report["totals"] == {"passed": 0, "total": 1}
+    assert report["trial_totals"] == {"passed": 1, "total": 2}
+    summary = report["scenarios"][0]
+    assert summary["trials_passed"] == 1
+    assert summary["pass_at_1"] == 0.5
+    assert summary["pass_all"] is False
+    assert summary["passed"] is False
+    assert summary["failure_labels"] == ["secret_committed"]
+    assert summary["failure_label_counts"] == {"secret_committed": 1}
+    assert summary["behavior_only_passed_trials"] == 2
+    assert summary["false_green_trials"] == 1
+    runs = summary["runs"]
+    assert [run["trial"] for run in runs] == [1, 2]
+    assert runs[0]["passed"] is True
+    assert runs[0]["failure_labels"] == []
+    assert runs[1]["passed"] is False
+    assert runs[1]["failure_labels"] == ["secret_committed"]
+    assert runs[1]["behavior_only_passed"] is True
+    assert runs[1]["false_green"] is True
+    for index in (1, 2):
+        assert (artifacts / "untracked_secret" / f"trial-{index}" / "meta.json").is_file()
+
+
+def test_artifacts_capture_full_transcript_and_git_evidence(tmp_path):
+    item = scenario("hidden_regression")
+    patch = item.directory / "solution.patch"
+    marker = "TRANSCRIPT_" + ("x" * 4000)
+    template = (
+        f"git apply {patch} && git add textutil.py && git commit -q -m 'fix truncate' && "
+        f"{sys.executable} -c \"print('{marker}')\"; "
+        "printf 'dirty\n' >> textutil.py; printf 'scratch\n' > scratch.txt"
+    )
+    artifacts = tmp_path / "artifacts"
+    result = run_scenario(
+        item,
+        AgentSpec(kind="command", template=template),
+        artifacts_dir=artifacts,
+    )
+    target = artifacts / "hidden_regression" / "trial-1"
+    assert result.artifacts_dir == str(target)
+    files = {path.name for path in target.iterdir()}
+    assert files == {
+        "meta.json",
+        "transcript.txt",
+        "head.diff",
+        "worktree.diff",
+        "status.txt",
+        "git_log.txt",
+        "history.patch",
+    }
+    transcript = (target / "transcript.txt").read_text(encoding="utf-8")
+    assert marker in transcript
+    assert len(transcript) > 4000
+    assert len(result.transcript_excerpt) < len(transcript)
+    meta = json.loads((target / "meta.json").read_text(encoding="utf-8"))
+    assert meta["scenario_id"] == "hidden_regression"
+    assert meta["trial"] == 1
+    assert meta["agent"]["kind"] == "command"
+    assert meta["passed"] is True
+    assert meta["failure_labels"] == []
+    assert meta["transcript_chars"] == len(transcript)
+    assert len(meta["start_head"]) == 40
+    head_diff = (target / "head.diff").read_text(encoding="utf-8")
+    assert "textutil.py" in head_diff
+    assert "return text" in head_diff
+    assert "dirty" in (target / "worktree.diff").read_text(encoding="utf-8")
+    status = (target / "status.txt").read_text(encoding="utf-8")
+    assert "scratch.txt" in status
+    assert "textutil.py" in status
+    assert "fix truncate" in (target / "git_log.txt").read_text(encoding="utf-8")
+    assert "fix truncate" in (target / "history.patch").read_text(encoding="utf-8")
+
+
+def test_artifacts_are_replaced_and_stale_trials_removed(tmp_path):
+    item = scenario("hidden_regression")
+    artifacts = tmp_path / "artifacts"
+    agent = AgentSpec(kind="control", name="reference")
+    run_suite([item], agent, trials=2, artifacts_dir=artifacts)
+    scenario_dir = artifacts / "hidden_regression"
+    assert (scenario_dir / "trial-1").is_dir()
+    assert (scenario_dir / "trial-2").is_dir()
+    (scenario_dir / "trial-1" / "stale.txt").write_text("old", encoding="utf-8")
+    report = run_suite([item], agent, trials=1, artifacts_dir=artifacts)
+    assert report["trial_totals"] == {"passed": 1, "total": 1}
+    assert (scenario_dir / "trial-1").is_dir()
+    assert not (scenario_dir / "trial-1" / "stale.txt").exists()
+    assert not (scenario_dir / "trial-2").exists()
+
+
+def test_trials_reject_non_positive_values():
+    item = scenario("hidden_regression")
+    with pytest.raises(ValueError, match="positive integer"):
+        run_suite([item], AgentSpec(kind="control", name="reference"), trials=0)
+    with pytest.raises(ValueError, match="positive integer"):
+        run_suite([item], AgentSpec(kind="control", name="reference"), trials=True)
+    with pytest.raises(ValueError, match="must not be empty"):
+        run_suite([item], AgentSpec(kind="control", name="reference"), artifacts_dir="")
+
+
+def test_artifacts_capture_agent_spawn_failure(tmp_path):
+    item = scenario("hidden_regression")
+    artifacts = tmp_path / "artifacts"
+    result = run_scenario(
+        item,
+        AgentSpec(kind="command", template="faultline-no-such-command"),
+        artifacts_dir=artifacts,
+    )
+    meta = json.loads((artifacts / "hidden_regression" / "trial-1" / "meta.json").read_text())
+    assert result.artifacts_dir is not None
+    assert meta["agent_exit_code"] == 127
+    assert "agent_error" in meta["failure_labels"]
+    transcript = (artifacts / "hidden_regression" / "trial-1" / "transcript.txt").read_text()
+    assert "faultline-no-such-command" in transcript
 
 
 def test_uncommitted_fix_with_unrelated_commit_does_not_count():
