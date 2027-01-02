@@ -1,0 +1,6 @@
+Working...
+Fixed `Option.get_help_record` to choose the shown boolean flag opt from `default_value` (which honors `default_map`) instead of `self.default`.
+
+Verified with `PYTHONPATH=src python3 -m pytest -q tests/test_default_map_flag.py tests/test_commands.py -k "default_map or default_maps"` (3 passed) and `PYTHONPATH=src python3 -m pytest -q tests/test_options.py -k "show_default or flag"` (34 passed). Committed as `c8da30f`; `docs/options.rst` left untouched.
+
+Skipped: changelog entry, add when preparing release notes.

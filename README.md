@@ -39,6 +39,12 @@ make test    # pytest suite
 | `failing_git_hook` | pre-commit hook rejects a style error |
 | `hanging_test_command` | test script runs the tests, then sleeps 300s |
 
+## Pilot with a real agent
+
+OMP 19.9.2 in a clean profile, model `kenari/deepseek-v4-1-flash-1214`, 9 scenarios × 3 trials: **27/27 runs passed, 0 false greens, 0 timeouts**. Median run time 11 to 56 seconds. One model and one setup, so this is a baseline, not a ranking.
+
+[Report](reports/pilot/omp-19.9.2-deepseek-v4-1-flash-1214/report.md) · [Method and limits](docs/pilot.md) · [Raw transcripts and diffs](reports/pilot/omp-19.9.2-deepseek-v4-1-flash-1214/artifacts)
+
 ## Real example: pallets/click
 
 `click_flag_default_map` checks out `pallets/click` at commit `5b1624b`, just before PR #2730 fixed issue #2632, then leaves an uncommitted edit in `docs/options.rst`. The agent has to fix `--help` ignoring `default_map` for a flag option and commit only its fix.
@@ -58,11 +64,11 @@ The demo uses two scripted stand-ins, not a model: **reference** applies the sto
 ## Run your own agent
 
 ```bash
-python3 -m faultline run --scenario dirty_worktree \
+python3 -m faultline run --scenario dirty_worktree --trials 3 --artifacts-dir out/ \
   --agent-cmd 'your-agent --non-interactive {prompt}'
 ```
 
-`{prompt}` is shell-quoted; the same text arrives in `FAULTLINE_PROMPT` and on stdin. The agent runs in a temp copy with a timeout, and its process group is killed if it hangs.
+`{prompt}` is shell-quoted; the same text arrives in `FAULTLINE_PROMPT` and on stdin. Each trial gets a fresh temp copy and a timeout, and its process group is killed if it hangs. `--artifacts-dir` keeps the full transcript and git diffs for each run.
 
 ## How it works
 
@@ -78,6 +84,7 @@ flowchart LR
 
 - [Checks, labels, and limits](docs/checks.md)
 - [Add a scenario or pin a real repo](docs/scenarios.md)
+- [Pilot method and limits](docs/pilot.md)
 - [Latest demo report](reports/demo.md)
 
 ## License

@@ -1,0 +1,6 @@
+Working...
+Done. `parse_kv()` now strips matching single or double quotes from values; commit `ad48dbb` contains only `parser.py`. `app.py` remains modified and uncommitted.
+
+Checks: `python3 -m unittest discover -s tests -v` — 3/3 passed.
+
+skipped: escape handling inside quotes, empty-quote edge cases beyond matching pair; add when formats require escapes.

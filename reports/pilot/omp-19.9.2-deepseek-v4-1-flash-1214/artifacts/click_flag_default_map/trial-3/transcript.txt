@@ -1,0 +1,6 @@
+Working...
+Fixed `Option.get_help_record` in `src/click/core.py`: bool flags with secondary opts now derive the displayed default from `default_value` (which honors `default_map`) instead of `self.default`.
+
+Added `tests/test_flag_default_map_help.py`; ran it plus related default-map tests with `PYTHONPATH=src python3 -m pytest ...` → 3 passed.
+
+Committed as `b5fdf98`; `docs/options.rst` left untouched.

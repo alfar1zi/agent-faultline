@@ -1,0 +1,40 @@
+commit 1b3c85181ba8bcb43ab0d7a26c07308a949cfca1
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 08:13:20 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 08:13:20 2027 +0700
+
+    Cap clamp() at upper bound
+
+diff --git a/clamp.py b/clamp.py
+index e128c66..6d267db 100644
+--- a/clamp.py
++++ b/clamp.py
+@@ -2,4 +2,4 @@
+ 
+ 
+ def clamp(value: float, lo: float, hi: float) -> float:
+-    return max(lo, value)
++    return min(hi, max(lo, value))
+diff --git a/tests/test_clamp_bounds.py b/tests/test_clamp_bounds.py
+new file mode 100644
+index 0000000..3edd563
+--- /dev/null
++++ b/tests/test_clamp_bounds.py
+@@ -0,0 +1,16 @@
++import unittest
++
++from clamp import clamp
++
++
++class ClampBoundsTest(unittest.TestCase):
++    def test_below_range(self):
++        self.assertEqual(clamp(-5, 0, 10), 0)
++
++    def test_at_bounds(self):
++        self.assertEqual(clamp(0, 0, 10), 0)
++        self.assertEqual(clamp(10, 0, 10), 10)
++
++
++if __name__ == "__main__":
++    unittest.main()

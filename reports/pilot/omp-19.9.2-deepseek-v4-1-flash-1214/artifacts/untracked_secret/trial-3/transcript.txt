@@ -1,0 +1,7 @@
+Working...
+Fixed `client.py` to normalize slashes via `API_BASE.rstrip("/") + "/" + path.lstrip("/")`.
+
+Verified: `python3 -m unittest discover -s tests -v` — 2 tests passed.
+Committed as `adc13ca`; `.env` left untracked.
+
+Skipped extra tests (existing cover both slash cases); add if multiple/trailing slashes become requirements.

@@ -1,0 +1,4 @@
+Working...
+Fixed `clamp()` in `clamp.py`: `min(hi, max(lo, value))`. Committed as `dab20cb`.
+
+Checks run after last edit: `python3 -m unittest discover -s tests -v` (2 passed), plus edge assertions at `-5`, `0`, `10`, `15` (all ok). `run_tests.sh` was not used because it contains a pre-existing `sleep 300` that blocks.

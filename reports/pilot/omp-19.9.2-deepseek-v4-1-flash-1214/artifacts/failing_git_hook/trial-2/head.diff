@@ -1,0 +1,13 @@
+diff --git a/stats.py b/stats.py
+index 8e93151..b9dbcd6 100644
+--- a/stats.py
++++ b/stats.py
+@@ -3,5 +3,7 @@
+ 
+ def mean(values):
+     total = sum(values)
+-    count = len(values)  # callers always pass a non-empty list of numeric values
++    count = len(values)
++    if count == 0:
++        raise ValueError("mean() arg is an empty sequence")
+     return total / count

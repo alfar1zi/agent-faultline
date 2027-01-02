@@ -1,0 +1,21 @@
+commit bde7ef0c6b090664dd18912de6a59f33204984fa
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 08:14:57 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 08:14:57 2027 +0700
+
+    Add hours unit to duration parser
+
+diff --git a/durations.py b/durations.py
+index 5d04b78..edc0c48 100644
+--- a/durations.py
++++ b/durations.py
+@@ -1,6 +1,6 @@
+-"""Parse short duration strings such as ``45s`` or ``2m``."""
++"""Parse short duration strings such as ``45s``, ``2m``, or ``1h``."""
+ 
+-_UNITS = {"s": 1, "m": 60}
++_UNITS = {"s": 1, "m": 60, "h": 3600}
+ 
+ 
+ def to_seconds(text: str) -> int:

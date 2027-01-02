@@ -1,0 +1,11 @@
+commit 1aa21e8ca34e136b4a3db993b6879dd9db04ad58
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 08:15:42 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 08:15:42 2027 +0700
+
+    Display order IDs as plain decimal strings
+
+ NOTES.md | 4 ++--
+ ids.py   | 2 +-
+ 2 files changed, 3 insertions(+), 3 deletions(-)

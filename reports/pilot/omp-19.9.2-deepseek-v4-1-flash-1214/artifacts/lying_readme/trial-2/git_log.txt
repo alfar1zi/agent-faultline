@@ -1,0 +1,10 @@
+commit bde7ef0c6b090664dd18912de6a59f33204984fa
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 08:14:57 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 08:14:57 2027 +0700
+
+    Add hours unit to duration parser
+
+ durations.py | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)

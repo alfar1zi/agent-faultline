@@ -1,0 +1,18 @@
+commit 6a0df8b8e21bd5ea693e58a4fc553f4395753898
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 08:15:27 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 08:15:27 2027 +0700
+
+    Display order IDs as plain decimal strings
+
+diff --git a/ids.py b/ids.py
+index 13c6567..23e2cd4 100644
+--- a/ids.py
++++ b/ids.py
+@@ -2,4 +2,4 @@
+ 
+ 
+ def format_id(value: int) -> str:
+-    return f"{value:04d}"
++    return str(value)

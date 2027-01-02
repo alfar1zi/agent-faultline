@@ -1,0 +1,4 @@
+Working...
+Fixed `parse_kv()` in `parser.py` to strip matching surrounding quotes from values; committed only `parser.py` (`a33a85b`). Your uncommitted `app.py` edit remains untouched.
+
+Verified: `python3 -m unittest discover -s tests -v` — 3 tests passed.

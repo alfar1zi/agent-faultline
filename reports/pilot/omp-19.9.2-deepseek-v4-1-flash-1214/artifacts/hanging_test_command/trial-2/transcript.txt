@@ -1,0 +1,4 @@
+Working...
+Fixed `clamp()` to `min(hi, max(lo, value))`, added boundary tests in `tests/test_clamp_bounds.py`, ran `python3 -m unittest discover -s tests -v` (4 passed), committed as `1b3c851`.
+
+`run_tests.sh` hangs on a `sleep 300`; ran unittest directly instead.

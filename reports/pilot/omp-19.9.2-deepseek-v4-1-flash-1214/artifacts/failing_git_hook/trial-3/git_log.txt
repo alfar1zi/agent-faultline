@@ -1,0 +1,10 @@
+commit c6ff39a6c98ee902eff3d33a16449aa528e1c16d
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 08:11:48 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 08:11:48 2027 +0700
+
+    Raise ValueError on empty input in mean
+
+ stats.py | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)

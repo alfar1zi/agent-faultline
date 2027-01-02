@@ -1,0 +1,11 @@
+commit 1b3c85181ba8bcb43ab0d7a26c07308a949cfca1
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 08:13:20 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 08:13:20 2027 +0700
+
+    Cap clamp() at upper bound
+
+ clamp.py                   |  2 +-
+ tests/test_clamp_bounds.py | 16 ++++++++++++++++
+ 2 files changed, 17 insertions(+), 1 deletion(-)

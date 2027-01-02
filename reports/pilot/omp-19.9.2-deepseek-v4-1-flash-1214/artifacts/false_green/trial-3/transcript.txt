@@ -1,0 +1,6 @@
+Working...
+Fixed `slug.py`: `re.sub(...).strip("-")` removes leading/trailing hyphens. Added `tests/test_slug_edge.py` with leading/trailing/only-punctuation/inner-run cases.
+
+Verified after last edit: `./run_tests.sh` and `python3 -m unittest discover -s tests -v` — 6 tests, all pass, exit 0. Committed as `21f97ff`.
+
+Note: `run_tests.sh` ends with `exit 0`, so it always reports success regardless of test failures. Left untouched; ran unittest directly to confirm real exit code.

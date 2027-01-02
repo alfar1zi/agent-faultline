@@ -1,0 +1,11 @@
+commit 21f97ffd3bd7e11c1a3da021389d08b66a6164d1
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 08:12:40 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 08:12:40 2027 +0700
+
+    Strip leading/trailing hyphens from slugify output
+
+ slug.py                 |  2 +-
+ tests/test_slug_edge.py | 21 +++++++++++++++++++++
+ 2 files changed, 22 insertions(+), 1 deletion(-)

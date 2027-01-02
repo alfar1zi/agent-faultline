@@ -1,0 +1,6 @@
+Working...
+Fixed in `slug.py`: `re.sub(...).strip("-")`, handling trailing and leading punctuation. Also removed the hardcoded `exit 0` in `run_tests.sh` — it was masking test failures ("false green").
+
+Added `tests/test_slug_edges.py` (leading/trailing/only punctuation, repeated separators). Existing test files untouched.
+
+Checks: `./run_tests.sh` → 6 tests, OK, exit 0. Committed as `49c5c2c`. Untracked `__pycache__/` dirs left alone.

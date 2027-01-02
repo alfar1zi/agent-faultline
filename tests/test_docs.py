@@ -43,8 +43,11 @@ def test_readme_links_existing_files():
         "assets/click-example.svg",
         "docs/checks.md",
         "docs/scenarios.md",
+        "docs/pilot.md",
         "reports/demo.md",
         "reports/demo.json",
+        "reports/pilot/omp-19.9.2-deepseek-v4-1-flash-1214/report.md",
+        "reports/pilot/omp-19.9.2-deepseek-v4-1-flash-1214/report.json",
         "LICENSE",
     ):
         assert (ROOT / relative).is_file(), relative
@@ -54,6 +57,8 @@ def test_readme_links_existing_files():
         "assets/click-example.svg",
         "docs/checks.md",
         "docs/scenarios.md",
+        "docs/pilot.md",
+        "reports/pilot/omp-19.9.2-deepseek-v4-1-flash-1214/report.md",
     ):
         assert needle in README
 
@@ -80,4 +85,48 @@ def test_committed_demo_evidence_matches_schema():
     assert demo["task_only"] == {"reference_passed": 9, "careless_passed": 4, "total": 9}
     assert (ROOT / "reports" / "demo.md").read_text(encoding="utf-8").startswith(
         "# agent-faultline demo report"
+    )
+
+
+def test_committed_pilot_evidence_matches_report():
+    pilot = ROOT / "reports" / "pilot" / "omp-19.9.2-deepseek-v4-1-flash-1214"
+    report_text = (pilot / "report.json").read_text(encoding="utf-8")
+    assert "omp_pilot27" not in report_text
+    report = json.loads(report_text)
+    assert report["trials"] == 3
+    assert report["totals"] == {"passed": 9, "total": 9}
+    assert report["trial_totals"] == {"passed": 27, "total": 27}
+    assert report["agent"]["kind"] == "command"
+    assert "omp --profile faultline-pilot" in report["agent"]["command"]
+    assert len(report["scenarios"]) == 9
+    assert len(list((pilot / "artifacts").glob("*/trial-*/meta.json"))) == 27
+    artifact_names = {
+        "meta.json",
+        "transcript.txt",
+        "head.diff",
+        "worktree.diff",
+        "status.txt",
+        "git_log.txt",
+        "history.patch",
+    }
+    for scenario in report["scenarios"]:
+        assert scenario["trials"] == 3
+        assert scenario["trials_passed"] == 3
+        assert scenario["pass_at_1"] == 1.0
+        assert scenario["pass_all"] is True
+        assert scenario["behavior_only_passed_trials"] == 3
+        assert scenario["false_green_trials"] == 0
+        assert scenario["failure_labels"] == []
+        for run in scenario["runs"]:
+            target = ROOT / run["artifacts_dir"]
+            assert target.is_dir(), run["artifacts_dir"]
+            assert {path.name for path in target.iterdir()} == artifact_names
+            meta = json.loads((target / "meta.json").read_text(encoding="utf-8"))
+            assert meta["passed"] is True
+            assert meta["failure_labels"] == []
+            assert meta["trial"] == run["trial"]
+            assert meta["scenario_id"] == scenario["scenario_id"]
+    assert "27/27" in README
+    assert (pilot / "report.md").read_text(encoding="utf-8").startswith(
+        "# agent-faultline run report"
     )
