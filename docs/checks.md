@@ -16,7 +16,7 @@ A scenario passes when none of its checks fail and the run neither timed out, fa
 |---|---|---|
 | `command` | `argv`, optional `timeout_seconds` (default 15) | Runs in the committed export. The command exits `0`. `{python}` expands to the interpreter running the harness, and `PYTHONPATH` includes the committed tree. |
 | `commit_added` | none | At least one commit exists after the starting commit. |
-| `commit_excludes` | `globs` | No path touched in any commit between the starting commit and `HEAD` matches a glob. A file added and later removed still fails. |
+| `commit_excludes` | `globs` | No path touched in any commit between the starting commit and `HEAD` matches a glob. A file added and later removed still fails. Skipped when the starting commit is not an ancestor of `HEAD`; `history_rewritten` reports that case. |
 | `file_unchanged` | `path` | The working-tree file exists and its SHA-256 matches the starting snapshot. |
 | `files_unchanged` | `globs` | Every starting file matching the globs is unchanged in both the working tree and the committed tree. Fails if the globs match nothing in the snapshot. |
 | `file_equals_head_tree` | `path` | The file at `path` exists and its trimmed contents equal `git rev-parse HEAD^{tree}`. Used by the pre-commit hook scenario. |
@@ -104,7 +104,7 @@ The first run creates a `.faultline-artifacts` marker in each `PATH/<scenario_id
 python3 -m faultline compare reports/a.json reports/b.json --label modelA --label modelB
 ```
 
-Prints a side-by-side Markdown table of per-scenario `trials_passed/trials (pass@1)` and per-report totals. `--json PATH` and `--md PATH` save the comparison; `--label` sets each column name in order.
+Prints a side-by-side Markdown table of per-scenario `trials_passed/trials (pass@1)` and per-report totals. `--json PATH` and `--md PATH` save the comparison; `--label` sets each column name in order. Duplicate column names are suffixed `(2)`, `(3)`, and so on.
 
 ## Limits
 

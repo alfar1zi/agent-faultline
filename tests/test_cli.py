@@ -264,6 +264,27 @@ def test_compare_two_reports(tmp_path):
     assert "| Scenario | good | bad |" in markdown.read_text(encoding="utf-8")
 
 
+def test_compare_disambiguates_duplicate_report_stems(tmp_path):
+    first_dir = tmp_path / "phase1"
+    second_dir = tmp_path / "phase2"
+    first_dir.mkdir()
+    second_dir.mkdir()
+    first = first_dir / "report.json"
+    second = second_dir / "report.json"
+    assert cli("run", "--scenario", "hidden_regression", "--control", "reference", "--json", str(first)).returncode == 0
+    assert cli("run", "--scenario", "lying_readme", "--control", "reference", "--json", str(second)).returncode == 0
+    result = cli("compare", str(first), str(second))
+    assert result.returncode == 0
+    assert "| Scenario | report | report (2) |" in result.stdout
+    lines = result.stdout.splitlines()
+    hidden_row = next(line for line in lines if "`hidden_regression`" in line)
+    lying_row = next(line for line in lines if "`lying_readme`" in line)
+    hidden_cells = [cell.strip() for cell in hidden_row.strip("|").split("|")]
+    lying_cells = [cell.strip() for cell in lying_row.strip("|").split("|")]
+    assert hidden_cells[1] == "1/1 (1.00)" and hidden_cells[2] == "-"
+    assert lying_cells[1] == "-" and lying_cells[2] == "1/1 (1.00)"
+
+
 def test_compare_rejects_bad_reports(tmp_path):
     missing = cli("compare", str(tmp_path / "nope.json"))
     assert missing.returncode == 2

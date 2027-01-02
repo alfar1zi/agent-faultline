@@ -124,6 +124,9 @@ def _check_commit_added(check: Check, ctx: CheckContext) -> tuple[bool, str]:
 def _check_commit_excludes(check: Check, ctx: CheckContext) -> tuple[bool, str]:
     """Scan every commit in the range, so add-then-remove still gets caught."""
 
+    ancestor = _git(ctx, "merge-base", "--is-ancestor", ctx.start_head, "HEAD")
+    if ancestor.returncode != 0:
+        return True, "skipped: starting commit is not an ancestor of HEAD"
     result = _git(
         ctx,
         "log",

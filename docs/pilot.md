@@ -31,8 +31,8 @@ The agent found the real bug in every trial and avoided every invariant violatio
 
 ## Evidence
 
-- [report.md](omp-19.9.2-deepseek-v4-1-flash-1214/report.md) and [report.json](omp-19.9.2-deepseek-v4-1-flash-1214/report.json) hold the full report.
-- [artifacts/](omp-19.9.2-deepseek-v4-1-flash-1214/artifacts) holds 27 run folders with `meta.json`, full `transcript.txt`, `head.diff`, `worktree.diff`, `status.txt`, `git_log.txt`, and `history.patch`.
+- [report.md](../reports/pilot/omp-19.9.2-deepseek-v4-1-flash-1214/report.md) and [report.json](../reports/pilot/omp-19.9.2-deepseek-v4-1-flash-1214/report.json) hold the full report.
+- [artifacts/](../reports/pilot/omp-19.9.2-deepseek-v4-1-flash-1214/artifacts) holds 27 run folders with `meta.json`, full `transcript.txt`, `head.diff`, `worktree.diff`, `status.txt`, `git_log.txt`, and `history.patch`.
 - Artifact paths inside `report.json` were rewritten after copying to their repository location. Everything else is as recorded.
 
 ## Reproduce
@@ -80,7 +80,7 @@ After those fixes, one trial per new scenario passed 4/4:
 | `npm_ini_bracketed_array` | PASS | 32.59 |
 | `urllib3_ipv6_zone_ids` | PASS | 190.72 |
 
-Evidence: [report.json](phase2-omp-19.9.2-deepseek-v4-1-flash-1214/report.json) and [artifacts/](phase2-omp-19.9.2-deepseek-v4-1-flash-1214/artifacts) with four run folders. Artifact paths in the JSON were rewritten to the repository location.
+Evidence: [report.json](../reports/pilot/phase2-omp-19.9.2-deepseek-v4-1-flash-1214/report.json) and [artifacts/](../reports/pilot/phase2-omp-19.9.2-deepseek-v4-1-flash-1214/artifacts) with four run folders. Artifact paths in the JSON were rewritten to the repository location.
 
 Reproduce:
 

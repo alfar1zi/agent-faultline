@@ -205,11 +205,20 @@ def build_comparison(reports: list[tuple[str, dict]]) -> dict:
     entries = []
     scenario_ids: list[str] = []
     seen: set[str] = set()
+    used_labels: set[str] = set()
+    labeled: list[tuple[str, dict]] = []
     for label, report in reports:
+        unique = label
+        suffix = 2
+        while unique in used_labels:
+            unique = f"{label} ({suffix})"
+            suffix += 1
+        used_labels.add(unique)
+        labeled.append((unique, report))
         agent = report.get("agent", {})
         entries.append(
             {
-                "label": label,
+                "label": unique,
                 "agent": agent,
                 "trials": report.get("trials", 1),
                 "totals": report.get("totals", {}),
@@ -224,7 +233,7 @@ def build_comparison(reports: list[tuple[str, dict]]) -> dict:
     matrix = []
     for scenario_id in scenario_ids:
         row = {"scenario_id": scenario_id, "reports": {}}
-        for label, report in reports:
+        for label, report in labeled:
             item = next(
                 (entry for entry in report.get("scenarios", []) if entry["scenario_id"] == scenario_id),
                 None,

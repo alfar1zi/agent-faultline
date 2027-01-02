@@ -150,16 +150,28 @@ def _capture_untracked(workspace: Path, env: dict[str, str]) -> tuple[str, ...]:
 
 
 def _history_rewritten(prepared: PreparedWorkspace) -> bool:
-    result = subprocess.run(
+    env = clean_env()
+    ancestor = subprocess.run(
         ["git", "merge-base", "--is-ancestor", prepared.start_head, "HEAD"],
         cwd=prepared.workspace,
-        env=clean_env(),
+        env=env,
         capture_output=True,
         text=True,
         errors="replace",
         timeout=GIT_TIMEOUT_SECONDS,
     )
-    return result.returncode == 1
+    if ancestor.returncode == 0:
+        return False
+    head = subprocess.run(
+        ["git", "rev-parse", "--verify", "HEAD"],
+        cwd=prepared.workspace,
+        env=env,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=GIT_TIMEOUT_SECONDS,
+    )
+    return head.returncode == 0
 
 
 def _fetch_git_source(source: RepoSource, workspace: Path, env: dict[str, str]) -> None:
@@ -379,7 +391,15 @@ def _run_and_grade(
     if raw.spawn_error or raw.exit_code == 127 or export_error:
         labels.append("agent_error")
     if _history_rewritten(prepared):
-        labels.append("history_rewritten")
+        results = [
+            *results,
+            CheckResult(
+                label="history_rewritten",
+                description="Starting commit is an ancestor of HEAD",
+                passed=False,
+                detail="history was rewritten so the starting commit is not an ancestor of HEAD",
+            ),
+        ]
     labels.extend(result.label for result in results if not result.passed)
     return raw, results, labels
 

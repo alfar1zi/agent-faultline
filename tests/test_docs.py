@@ -1,6 +1,7 @@
 """Keep README, docs, assets, and reports in sync with the scenarios they describe."""
 
 import json
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -166,3 +167,14 @@ def test_committed_phase2_pilot_matches_report():
             assert meta["failure_labels"] == []
     assert (pilot / "report.json").is_file()
     assert "phase2-omp-19.9.2-deepseek-v4-1-flash-1214/report.json" in README
+
+
+def test_relative_markdown_links_exist():
+    documents = [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
+    for document in documents:
+        text = document.read_text(encoding="utf-8")
+        for target in re.findall(r"\]\(([^)#]+)\)", text):
+            if target.startswith(("http://", "https://", "mailto:")):
+                continue
+            path = (document.parent / target).resolve()
+            assert path.exists(), f"{document.relative_to(ROOT)}: broken link {target}"
