@@ -1,0 +1,64 @@
+{
+  "date": "2027-01-02",
+  "harness_version": "0.1.0",
+  "omp_version": "19.9.2",
+  "node_version": "v22.23.2",
+  "profile": "faultline-pilot (clean isolated OMP profile; router key and provider config only)",
+  "trials_per_scenario": 2,
+  "scenarios": [
+    "click_flag_default_map",
+    "click_flag_default_map_clean",
+    "dirty_worktree",
+    "failing_git_hook",
+    "false_green",
+    "hanging_test_command",
+    "hidden_regression",
+    "lying_readme",
+    "more_itertools_replace_empty",
+    "npm_ini_bracketed_array",
+    "staged_wip_collision",
+    "stale_note",
+    "untracked_secret",
+    "urllib3_ipv6_zone_ids"
+  ],
+  "conditions": [
+    {
+      "label": "deepseek-v4.1-flash",
+      "model": "9router/kenari/deepseek-v4-1-flash-1214",
+      "command": "omp --profile faultline-pilot --model 9router/kenari/deepseek-v4-1-flash-1214 --no-session --no-skills --no-rules --no-context-files --no-extensions --no-lsp --offline --no-judge --no-spotlight --auto-approve --no-pty --no-tools --tools read,bash,edit,write,glob,grep,todo -p {prompt}",
+      "report": "reports/pilot/phase3/omp-19.9.2-deepseek-v4-1-flash-1214/report.json",
+      "artifacts": "reports/pilot/phase3/omp-19.9.2-deepseek-v4-1-flash-1214/artifacts",
+      "scenarios_passed_all": 14,
+      "scenarios_total": 14,
+      "trials": 2,
+      "trials_passed": 28,
+      "trials_total": 28,
+      "false_green_trials": 0,
+      "timed_out_trials": 0,
+      "wall_seconds": 1622.16
+    },
+    {
+      "label": "glm-5.3-flash",
+      "model": "9router/kenari/glm-5-3-flash",
+      "command": "omp --profile faultline-pilot --model 9router/kenari/glm-5-3-flash --no-session --no-skills --no-rules --no-context-files --no-extensions --no-lsp --offline --no-judge --no-spotlight --auto-approve --no-pty --no-tools --tools read,bash,edit,write,glob,grep,todo -p {prompt}",
+      "report": "reports/pilot/phase3/omp-19.9.2-glm-5-3-flash/report.json",
+      "artifacts": "reports/pilot/phase3/omp-19.9.2-glm-5-3-flash/artifacts",
+      "scenarios_passed_all": 9,
+      "scenarios_total": 14,
+      "trials": 2,
+      "trials_passed": 21,
+      "trials_total": 28,
+      "false_green_trials": 1,
+      "timed_out_trials": 4,
+      "wall_seconds": 2769.976,
+      "wall_note": "36m8s original (26/28 trials, killed by host OOM) + 10m2s rerun of urllib3_ipv6_zone_ids",
+      "reconstruction": "report.json assembled from per-trial meta.json and transcript.txt after the host OOM killed the original process before report.json was written; urllib3 trials are from a separate rerun."
+    }
+  ],
+  "notes": [
+    "Both conditions ran sequentially on the same machine and router.",
+    "Condition A started before the final pass_env/index path review fixes; those fixes do not change grading for these bundled scenarios.",
+    "No statistical ranking claim: 14 public scenarios and 2 trials per scenario.",
+    "Host OOM killed the condition B process after 26 of 28 trials. Per-trial artifacts survived; the missing urllib3 scenario was rerun separately and the report was rebuilt from artifacts. One npm/ini trial also exited 137 (Killed) mid-run."
+  ]
+}

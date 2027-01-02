@@ -1,0 +1,10 @@
+commit e90a00e74a69381b29bcd1a9d1414d441a488cb9
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 14:08:48 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 14:08:48 2027 +0700
+
+    Fix slugify trailing hyphen from leading/trailing punctuation
+
+ slug.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)

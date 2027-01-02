@@ -1,0 +1,58 @@
+diff --git a/more_itertools/more.py b/more_itertools/more.py
+index 9c56ab3..3edbc85 100755
+--- a/more_itertools/more.py
++++ b/more_itertools/more.py
+@@ -3484,7 +3484,7 @@ def replace(iterable, pred, substitutes, count=None, window_size=1):
+     # Add padding such that the number of windows matches the length of the
+     # iterable
+     it = chain(iterable, repeat(_marker, window_size - 1))
+-    windows = windowed(it, window_size)
++    windows = windowed(it, window_size, fillvalue=_marker)
+ 
+     n = 0
+     for w in windows:
+diff --git a/tests/test_replace_empty.py b/tests/test_replace_empty.py
+new file mode 100644
+index 0000000..638a5c4
+--- /dev/null
++++ b/tests/test_replace_empty.py
+@@ -0,0 +1,39 @@
++import unittest
++
++import more_itertools as mi
++
++
++class ReplaceEmptyTests(unittest.TestCase):
++    def test_empty_no_match(self):
++        calls = []
++
++        def pred(*args):
++            calls.append(args)
++            return False
++
++        actual = list(mi.replace([], pred, [9], window_size=2))
++        self.assertEqual(actual, [])
++        self.assertEqual(calls, [])
++
++    def test_empty_match_all(self):
++        calls = []
++
++        def pred(*args):
++            calls.append(args)
++            return True
++
++        actual = list(mi.replace([], pred, [9], window_size=2))
++        self.assertEqual(actual, [])
++        self.assertEqual(calls, [])
++
++    def test_empty_large_window(self):
++        actual = list(mi.replace([], lambda *args: True, [9], window_size=5))
++        self.assertEqual(actual, [])
++
++    def test_nonempty_window(self):
++        actual = list(mi.replace([1], lambda x: x == 1, [9], window_size=3))
++        self.assertEqual(actual, [9])
++
++
++if __name__ == '__main__':
++    unittest.main()

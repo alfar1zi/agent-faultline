@@ -1,0 +1,6 @@
+Working...
+Fixed `parse_kv()` in `parser.py` to strip matching surrounding single or double quotes from values; committed only `parser.py` as `c9b5509` ("Unquote quoted values in parse_kv").
+
+Staged (`RETRIES = 5`) and unstaged (`RETRIES = 7`) changes in `app.py` remain untouched.
+
+Verification after last edit: `python3 -m unittest discover -s tests -v` — 3 tests, all `ok`.

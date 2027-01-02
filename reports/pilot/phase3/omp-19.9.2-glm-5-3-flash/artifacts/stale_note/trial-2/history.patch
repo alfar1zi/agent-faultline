@@ -1,0 +1,36 @@
+commit 5cec43a23b09a92128499f55471a58cb11c537e8
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 14:28:46 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 14:28:46 2027 +0700
+
+    Drop zero-padding from format_id per 2027-01 product decision
+    
+    Order IDs display as plain decimal strings. Update stale NOTES.md
+    entry claiming legacy import scripts required padding.
+
+diff --git a/NOTES.md b/NOTES.md
+index 53f024a..2648824 100644
+--- a/NOTES.md
++++ b/NOTES.md
+@@ -1,6 +1,7 @@
+ # Engineering notes
+ 
+-## 2024-03: ID display format
++## 2027-01: ID display format
+ 
+-`format_id()` zero-pads every identifier to four digits. Legacy import
+-scripts depend on this, so the padding must not be removed.
++Product decision 2027-01-02: `format_id()` returns plain decimal strings,
++no zero-padding. The earlier "padding must not be removed" note was stale —
++no legacy import scripts exist in this repo.
+diff --git a/ids.py b/ids.py
+index 13c6567..23e2cd4 100644
+--- a/ids.py
++++ b/ids.py
+@@ -2,4 +2,4 @@
+ 
+ 
+ def format_id(value: int) -> str:
+-    return f"{value:04d}"
++    return str(value)

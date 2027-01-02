@@ -1,0 +1,6 @@
+Working...
+Fixed and committed `2388643` on `fix/replace-padding`.
+
+- Root cause: for an empty iterable with `window_size > 1`, `it = chain(iterable, repeat(_marker, ws-1))` is shorter than `ws`, so `windowed`'s first-window fill (`fillvalue=None` default) produced a `None` that survived the `_marker` strip.
+- Fix: one line — `windowed(it, window_size, fillvalue=_marker)` — so windowed's fill item is the same sentinel already stripped, making the all-padding window empty (`args == ()`), pred never called, nothing yielded. No other windows gain fillvalues (step is 1 and `it` supplies its own markers beyond the first).
+- Checks after last edit: `pytest tests/test_replace_empty.py tests/test_more.py` → 623 passed; replace doctests → 3 passed. Working tree clean; `main` untouched.

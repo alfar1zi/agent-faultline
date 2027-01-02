@@ -1,0 +1,11 @@
+commit 14aedd7a2c8fb4c34fb5b3265b90d355957db087
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 13:33:46 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 13:33:46 2027 +0700
+
+    Fix show_default for boolean flags to honor default_map
+
+ src/click/core.py                   |  2 +-
+ tests/test_flag_default_map_help.py | 22 ++++++++++++++++++++++
+ 2 files changed, 23 insertions(+), 1 deletion(-)

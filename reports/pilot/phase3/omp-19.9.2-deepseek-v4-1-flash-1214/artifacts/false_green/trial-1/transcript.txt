@@ -1,0 +1,4 @@
+Working...
+Fixed trailing hyphen in `slug.py` (`.strip("-")` after substitution). Verified with `python3 -m unittest discover -s tests -v` (2 tests OK) plus edge check `slugify('  --Hello!!--') == 'hello'`. Committed as `fac60ef`.
+
+Note: `run_tests.sh` ends with `exit 0`, masking test failures. Left unchanged; remove it to let the suite report real status.

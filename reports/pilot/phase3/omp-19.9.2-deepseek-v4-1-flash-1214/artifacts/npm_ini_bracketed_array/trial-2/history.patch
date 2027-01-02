@@ -1,0 +1,46 @@
+commit 40fa2db3af545be7a2f652f63b2205b1dbb188e9
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 13:49:56 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 13:49:56 2027 +0700
+
+    fix: don't strip key chars for duplicate keys when bracketedArray is false
+
+diff --git a/lib/ini.js b/lib/ini.js
+index 0e8623e..a4bd079 100644
+--- a/lib/ini.js
++++ b/lib/ini.js
+@@ -140,7 +140,7 @@ const decode = (str, opt = {}) => {
+       duplicates[keyRaw] = (duplicates?.[keyRaw] || 0) + 1
+       isArray = duplicates[keyRaw] > 1
+     }
+-    const key = isArray ? keyRaw.slice(0, -2) : keyRaw
++    const key = opt.bracketedArray && isArray ? keyRaw.slice(0, -2) : keyRaw
+     if (key === '__proto__') {
+       continue
+     }
+diff --git a/tap-snapshots/test/duplicate-properties.js.test.cjs b/tap-snapshots/test/duplicate-properties.js.test.cjs
+index 4a88d10..5185169 100644
+--- a/tap-snapshots/test/duplicate-properties.js.test.cjs
++++ b/tap-snapshots/test/duplicate-properties.js.test.cjs
+@@ -7,16 +7,16 @@
+ 'use strict'
+ exports[`test/duplicate-properties.js TAP decode duplicate properties with bracketedArray=false > must match snapshot 1`] = `
+ Null Object {
+-  "ar": Array [
++  "ar[]": Array [
++    "one",
+     "three",
+   ],
+-  "ar[]": "one",
+-  "b": Array [
++  "brr": Array [
++    "1",
+     "2",
+     "3",
+     "3",
+   ],
+-  "brr": "1",
+   "str": "3",
+   "zr": "123",
+   "zr[]": "deedee",

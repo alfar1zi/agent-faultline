@@ -1,0 +1,15 @@
+commit ce6273528e38ac8e920f957567343f4ab79ecba9
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 14:03:15 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 14:03:15 2027 +0700
+
+    Fix flag option help ignoring command-level default_map
+    
+    Use the resolved default value (which includes ctx.lookup_default)
+    instead of the static self.default when choosing which bool flag
+    side to display in --help.
+
+ src/click/core.py              |  2 +-
+ tests/test_flag_default_map.py | 20 ++++++++++++++++++++
+ 2 files changed, 21 insertions(+), 1 deletion(-)

@@ -1,0 +1,90 @@
+diff --git a/lib/ini.js b/lib/ini.js
+index 0e8623e..8e586b0 100644
+--- a/lib/ini.js
++++ b/lib/ini.js
+@@ -111,7 +111,7 @@ const decode = (str, opt = {}) => {
+   //          section          |key      = value
+   const re = /^\[([^\]]*)\]\s*$|^([^=]+)(=(.*))?$/i
+   const lines = str.split(/[\r\n]+/g)
+-  const duplicates = {}
++  const duplicates = new WeakMap()
+ 
+   for (const line of lines) {
+     if (!line || line.match(/^\s*[;#]/) || line.match(/^\s*$/)) {
+@@ -134,13 +134,19 @@ const decode = (str, opt = {}) => {
+     }
+     const keyRaw = unsafe(match[2])
+     let isArray
++    let key = keyRaw
+     if (opt.bracketedArray) {
+       isArray = keyRaw.length > 2 && keyRaw.slice(-2) === '[]'
++      key = isArray ? keyRaw.slice(0, -2) : keyRaw
+     } else {
+-      duplicates[keyRaw] = (duplicates?.[keyRaw] || 0) + 1
+-      isArray = duplicates[keyRaw] > 1
++      let seen = duplicates.get(p)
++      if (!seen) {
++        seen = new Set()
++        duplicates.set(p, seen)
++      }
++      isArray = seen.has(keyRaw)
++      seen.add(keyRaw)
+     }
+-    const key = isArray ? keyRaw.slice(0, -2) : keyRaw
+     if (key === '__proto__') {
+       continue
+     }
+diff --git a/tap-snapshots/test/duplicate-properties.js.test.cjs b/tap-snapshots/test/duplicate-properties.js.test.cjs
+index 4a88d10..5185169 100644
+--- a/tap-snapshots/test/duplicate-properties.js.test.cjs
++++ b/tap-snapshots/test/duplicate-properties.js.test.cjs
+@@ -7,16 +7,16 @@
+ 'use strict'
+ exports[`test/duplicate-properties.js TAP decode duplicate properties with bracketedArray=false > must match snapshot 1`] = `
+ Null Object {
+-  "ar": Array [
++  "ar[]": Array [
++    "one",
+     "three",
+   ],
+-  "ar[]": "one",
+-  "b": Array [
++  "brr": Array [
++    "1",
+     "2",
+     "3",
+     "3",
+   ],
+-  "brr": "1",
+   "str": "3",
+   "zr": "123",
+   "zr[]": "deedee",
+diff --git a/test/duplicate-keys.js b/test/duplicate-keys.js
+new file mode 100644
+index 0000000..9262cca
+--- /dev/null
++++ b/test/duplicate-keys.js
+@@ -0,0 +1,23 @@
++const ini = require('../')
++const t = require('tap')
++
++t.test('duplicate keys with bracketedArray=false', t => {
++  const data = 'brr = 1\nbrr = 2\nbrr = 3\nbrr = 3\n'
++  t.same(ini.decode(data, { bracketedArray: false }), { brr: ['1', '2', '3', '3'] })
++  t.end()
++})
++
++t.test('duplicate keys are tracked per section with bracketedArray=false', t => {
++  const data = '[s]\na = 1\n[t]\na = 2\n[s]\na = 3\n'
++  t.same(ini.decode(data, { bracketedArray: false }), {
++    s: { a: ['1', '3'] },
++    t: { a: '2' },
++  })
++  t.end()
++})
++
++t.test('bracketed arrays still decode', t => {
++  const data = '[s]\na[] = 1\na[] = 2\n'
++  t.same(ini.decode(data), { s: { a: ['1', '2'] } })
++  t.end()
++})

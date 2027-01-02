@@ -1,0 +1,10 @@
+commit 31021c0715a02caf96301e70e7c0718338c6de39
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 13:44:58 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 13:44:58 2027 +0700
+
+    Support hour durations in to_seconds
+
+ durations.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)

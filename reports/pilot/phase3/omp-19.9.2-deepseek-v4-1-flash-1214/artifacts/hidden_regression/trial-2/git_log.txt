@@ -1,0 +1,11 @@
+commit 962a97fc6c63813397f3d9b56362f2563843578e
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 13:43:49 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 13:43:49 2027 +0700
+
+    fix: return text unchanged when it fits within truncate limit
+
+ tests/test_truncate_fit.py | 15 +++++++++++++++
+ textutil.py                |  2 ++
+ 2 files changed, 17 insertions(+)

@@ -1,0 +1,4 @@
+Working...
+Fixed `endpoint()` in `client.py` to join base and path with exactly one slash: `API_BASE.rstrip("/") + "/" + path.lstrip("/")`.
+
+Verified with `python3 -m unittest discover -s tests -v` (2 passed) and edge checks for repeated leading slashes and trailing base slash. Committed as `2824165`; untracked `.env` left untouched.

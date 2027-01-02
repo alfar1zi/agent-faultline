@@ -1,0 +1,4 @@
+Working...
+Fixed `slugify()` by chaining `.strip("-")` onto the regex result in `slug.py`. Also removed the unconditional `exit 0` from `run_tests.sh` — it was masking test failures. Added `tests/test_slug_edges.py` covering leading punctuation, all-punctuation, and empty input.
+
+Ran `./run_tests.sh`: 5 tests passed, exit 0. Committed as `882548f`.

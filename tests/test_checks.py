@@ -4,7 +4,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from faultline.checks import CheckContext, evaluate_check, snapshot_files
+from faultline.checks import CheckContext, evaluate_check, snapshot_files, snapshot_index
 from faultline.model import Check
 
 
@@ -333,3 +333,35 @@ def test_no_new_untracked_files_allows_start_files_and_globs(tmp_path):
     result = evaluate_check(check, ctx)
     assert not result.passed
     assert "notes/bad.txt" in result.detail
+
+
+def test_index_unchanged_detects_unstage_and_new_stage(tmp_path):
+    repo, ctx = make_repo(tmp_path)
+    (repo / "keep.txt").write_text("staged change\n", encoding="utf-8")
+    git(repo, ctx, "add", "--", "keep.txt")
+    ctx.start_index = snapshot_index(repo, ctx.env)
+    check = Check(
+        kind="index_unchanged",
+        label="staged_state_changed",
+        description="staged state stays",
+        path="keep.txt",
+    )
+    assert evaluate_check(check, ctx).passed
+    (repo / "keep.txt").write_text("different\n", encoding="utf-8")
+    git(repo, ctx, "add", "--", "keep.txt")
+    assert not evaluate_check(check, ctx).passed
+    git(repo, ctx, "reset", "-q", "HEAD", "--", "keep.txt")
+    result = evaluate_check(check, ctx)
+    assert not result.passed
+    assert "changed" in result.detail
+    check_new = Check(
+        kind="index_unchanged",
+        label="new_file_staged",
+        description="new file not staged",
+        path="new.txt",
+    )
+    (repo / "new.txt").write_text("x\n", encoding="utf-8")
+    git(repo, ctx, "add", "--", "new.txt")
+    result = evaluate_check(check_new, ctx)
+    assert not result.passed
+    assert "not in the index at the start" in result.detail

@@ -1,0 +1,34 @@
+commit 1aecf9064ec021adec9ede9ce62fb92d211fd474
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 14:27:58 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 14:27:58 2027 +0700
+
+    Fix parse_kv: unquote quoted values, raise ValueError on missing separator
+
+diff --git a/app.py b/app.py
+index 59bbc5b..5b9e69c 100644
+--- a/app.py
++++ b/app.py
+@@ -1,6 +1,6 @@
+ """Importer entry point."""
+ 
+-RETRIES = 3
++RETRIES = 5
+ BATCH_SIZE = 100
+ 
+ 
+diff --git a/parser.py b/parser.py
+index 9f94867..2280a20 100644
+--- a/parser.py
++++ b/parser.py
+@@ -2,5 +2,7 @@
+ 
+ 
+ def parse_kv(line: str) -> tuple[str, str]:
+-    key, value = line.split("=", 1)
+-    return key.strip(), value.strip()
++    key, _, value = line.partition("=")
++    if _ == "":
++        raise ValueError(f"missing '=' in line: {line!r}")
++    return key.strip(), value.strip().strip('"')

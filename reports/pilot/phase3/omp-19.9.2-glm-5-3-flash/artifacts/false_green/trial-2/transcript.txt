@@ -1,0 +1,4 @@
+Working...
+Fixed with `.strip("-")` in `slug.py` — removes leading/trailing hyphens left by punctuation (e.g. `!` becoming `-`).
+
+Checks: `python3 -m unittest discover -s tests` — 2 tests OK (including `slugify("Hello, World!") == "hello-world"`). Committed as `e90a00e`.

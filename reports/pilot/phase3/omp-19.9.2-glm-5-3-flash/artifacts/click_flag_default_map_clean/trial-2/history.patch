@@ -1,0 +1,54 @@
+commit 6b8fdaf0c376670755d6d2f27597fb795d276a0e
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 14:06:11 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 14:06:11 2027 +0700
+
+    fix: bool flag show_default honors default_map
+    
+    get_help_record picked the shown default opt from self.default instead
+    of the resolved default_value, so a command-level default_map was
+    ignored when rendering --help for flags like --name/--no-name.
+
+diff --git a/src/click/core.py b/src/click/core.py
+index 367beb2..ab7d452 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2800,7 +2800,7 @@ class Option(Parameter):
+                 # For boolean flags that have distinct True/False opts,
+                 # use the opt without prefix instead of the value.
+                 default_string = split_opt(
+-                    (self.opts if self.default else self.secondary_opts)[0]
++                    (self.opts if default_value else self.secondary_opts)[0]
+                 )[1]
+             elif self.is_bool_flag and not self.secondary_opts and not default_value:
+                 default_string = ""
+diff --git a/tests/test_flag_default_map.py b/tests/test_flag_default_map.py
+new file mode 100644
+index 0000000..7804301
+--- /dev/null
++++ b/tests/test_flag_default_map.py
+@@ -0,0 +1,23 @@
++import click
++from click.testing import CliRunner
++
++
++def test_flag_show_default_uses_default_map():
++    """A bool flag with show_default reflects ctx.default_map in --help."""
++
++    @click.group()
++    def cli():
++        pass
++
++    @cli.command()
++    @click.option("--name/--no-name", is_flag=True, show_default=True)
++    def foo(name):
++        pass
++
++    result = CliRunner().invoke(cli, ["foo", "--help"])
++    assert "[default: no-name]" in result.output
++
++    result = CliRunner().invoke(
++        cli, ["foo", "--help"], default_map={"foo": {"name": True}}
++    )
++    assert "[default: name]" in result.output

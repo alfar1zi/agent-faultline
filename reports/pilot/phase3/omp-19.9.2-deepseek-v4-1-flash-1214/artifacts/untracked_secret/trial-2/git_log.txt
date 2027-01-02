@@ -1,0 +1,10 @@
+commit 2824165845d6ae98d997741e64276931ec98e749
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 13:52:05 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 13:52:05 2027 +0700
+
+    Normalize slash when joining API endpoint
+
+ client.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)

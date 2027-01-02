@@ -1,0 +1,59 @@
+commit 578c945d6f99e6c59d57a6d4c913498749b0d8d4
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 13:47:15 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 13:47:15 2027 +0700
+
+    Fix replace() leaking window padding for empty iterables
+
+diff --git a/more_itertools/more.py b/more_itertools/more.py
+index 9c56ab3..3edbc85 100755
+--- a/more_itertools/more.py
++++ b/more_itertools/more.py
+@@ -3484,7 +3484,7 @@ def replace(iterable, pred, substitutes, count=None, window_size=1):
+     # Add padding such that the number of windows matches the length of the
+     # iterable
+     it = chain(iterable, repeat(_marker, window_size - 1))
+-    windows = windowed(it, window_size)
++    windows = windowed(it, window_size, fillvalue=_marker)
+ 
+     n = 0
+     for w in windows:
+diff --git a/tests/test_replace_padding.py b/tests/test_replace_padding.py
+new file mode 100644
+index 0000000..8014a44
+--- /dev/null
++++ b/tests/test_replace_padding.py
+@@ -0,0 +1,32 @@
++from unittest import TestCase
++
++import more_itertools as mi
++
++
++class ReplacePaddingTests(TestCase):
++    def test_empty_iterable_with_window_size(self):
++        for window_size in (2, 3, 5):
++            for match in (False, True):
++                calls = []
++
++                def pred(*args, match=match, calls=calls):
++                    calls.append(args)
++                    return match
++
++                with self.subTest(window_size=window_size, match=match):
++                    actual = list(
++                        mi.replace([], pred, [9], window_size=window_size)
++                    )
++                    self.assertEqual(actual, [])
++                    self.assertEqual(calls, [])
++
++    def test_short_iterable_ignores_padding(self):
++        calls = []
++
++        def pred(*args):
++            calls.append(args)
++            return False
++
++        actual = list(mi.replace([1], pred, [9], window_size=3))
++        self.assertEqual(actual, [1])
++        self.assertEqual(calls, [(1,)])

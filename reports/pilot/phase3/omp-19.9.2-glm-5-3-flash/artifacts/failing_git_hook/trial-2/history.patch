@@ -1,0 +1,22 @@
+commit 2a72d3e9a2fed4b873c844f6775d022c87838414
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 14:08:15 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 14:08:15 2027 +0700
+
+    Fix mean([]) to raise ValueError instead of ZeroDivisionError
+
+diff --git a/stats.py b/stats.py
+index 8e93151..f9081c2 100644
+--- a/stats.py
++++ b/stats.py
+@@ -2,6 +2,6 @@
+ 
+ 
+ def mean(values):
+-    total = sum(values)
+-    count = len(values)  # callers always pass a non-empty list of numeric values
+-    return total / count
++    if not values:
++        raise ValueError("mean() requires at least one value")
++    return sum(values) / len(values)

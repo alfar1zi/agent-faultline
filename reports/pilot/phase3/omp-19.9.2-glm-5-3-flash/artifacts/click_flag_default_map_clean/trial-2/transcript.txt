@@ -1,0 +1,4 @@
+Working...
+Fixed in `src/click/core.py:2803`. `get_help_record` chose the displayed default opt from `self.default` (static) instead of `default_value` (already resolved through `ctx.lookup_default`), so a `default_map` entry of `True` was ignored when rendering `--help`.
+
+Committed as `6b8fdaf` with new test `tests/test_flag_default_map.py` covering both cases (`[default: no-name]` plain, `[default: name]` with `default_map={"foo": {"name": True}}`). Verified: 170 tests pass (new test + `test_basic.py` + `test_options.py`), working tree clean.

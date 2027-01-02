@@ -1,0 +1,7 @@
+Working...
+Fixed `parse_kv()` in `parser.py` to strip matching surrounding single/double quotes; committed as `05aa4be`.
+
+Verification after last edit:
+- `python3 -m unittest discover -s tests -v`: 3 tests passed.
+- Manual single-quoted edge case: passed.
+- `git status`: only unrelated `app.py` remains modified (`RETRIES` staged at 5, unstaged at 7), untouched.

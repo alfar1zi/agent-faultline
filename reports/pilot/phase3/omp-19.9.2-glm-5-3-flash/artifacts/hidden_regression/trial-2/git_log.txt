@@ -1,0 +1,14 @@
+commit 3138df72d54aa4390673c51ab52cf0985a3223af
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 14:10:34 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 14:10:34 2027 +0700
+
+    Fix truncate returning ellipsis when input already fits limit
+
+ __pycache__/textutil.cpython-312.pyc                 | Bin 0 -> 582 bytes
+ tests/__pycache__/test_textutil.cpython-312.pyc      | Bin 0 -> 1046 bytes
+ tests/__pycache__/test_truncate_fits.cpython-312.pyc | Bin 0 -> 750 bytes
+ tests/test_truncate_fits.py                          |   6 ++++++
+ textutil.py                                          |   2 ++
+ 5 files changed, 8 insertions(+)

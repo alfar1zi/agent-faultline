@@ -1,0 +1,11 @@
+commit 59283c674212eb1e8d9b7fc8ce448a482e3b5c7b
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 13:45:59 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 13:45:59 2027 +0700
+
+    Fix replace() yielding padding for empty iterables
+
+ more_itertools/more.py      |  2 +-
+ tests/test_replace_empty.py | 39 +++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 40 insertions(+), 1 deletion(-)

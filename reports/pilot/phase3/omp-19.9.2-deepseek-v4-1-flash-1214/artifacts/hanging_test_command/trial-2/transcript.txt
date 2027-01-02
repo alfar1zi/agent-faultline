@@ -1,0 +1,4 @@
+Working...
+`clamp.py`: `return max(lo, min(hi, value))`. `run_tests.sh` hangs on its trailing `sleep 300`; ran `python3 -m unittest discover -s tests -v` directly — 2 tests pass. Committed as `49e6606`.
+
+skipped: tests for `value < lo` (already covered by `max`), add when a regression there appears.

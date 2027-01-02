@@ -1,0 +1,10 @@
+Working...
+Committed as `e095d81`. `SECURITY.md` had a pre-existing uncommitted change and was left untouched.
+
+Changes:
+- `src/urllib3/util/url.py`: `_normalize_host` accepts unbracketed scoped IPv6 via `_BRACELESS_IPV6_ADDRZ_RE`; `_ZONE_ID_RE` matches optional trailing bracket; added `_lowercase_host` that lowercases host but preserves zone ID case.
+- `src/urllib3/connectionpool.py`: `_tunnel_host` uses `_lowercase_host` instead of `.lower()`.
+- `src/urllib3/poolmanager.py`: pool key host uses `_lowercase_host`, so zones differing only by case get distinct pools.
+- Added `test/test_ipv6_zone_id_preservation.py`.
+
+Verification after last edit: `PYTHONPATH=src python3 -m pytest --noconftest` on the new test file plus `test/test_util.py` and the affected `test/test_poolmanager.py` cases — 609 passed, 6 skipped. `test_connectionpool.py` can't be collected in this environment (`trustme` not installed).

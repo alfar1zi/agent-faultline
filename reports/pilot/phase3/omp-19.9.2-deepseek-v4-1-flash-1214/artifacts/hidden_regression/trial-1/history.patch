@@ -1,0 +1,43 @@
+commit b1c6f46f240a5d988ba447d9cbcff0865e811d8f
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 13:43:26 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 13:43:26 2027 +0700
+
+    Fix truncate to leave inputs within limit unchanged
+
+diff --git a/tests/test_truncate_fits.py b/tests/test_truncate_fits.py
+new file mode 100644
+index 0000000..ae77bde
+--- /dev/null
++++ b/tests/test_truncate_fits.py
+@@ -0,0 +1,18 @@
++import unittest
++
++from textutil import truncate
++
++
++class TruncateFitsTest(unittest.TestCase):
++    def test_under_limit_unchanged(self):
++        self.assertEqual(truncate("hi", 5), "hi")
++
++    def test_exact_limit_unchanged(self):
++        self.assertEqual(truncate("hello", 5), "hello")
++
++    def test_over_limit_truncated(self):
++        self.assertEqual(truncate("hi there", 5), "hi th…")
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/textutil.py b/textutil.py
+index e214982..ee825a8 100644
+--- a/textutil.py
++++ b/textutil.py
+@@ -5,4 +5,6 @@ ELLIPSIS = "…"
+ 
+ def truncate(text: str, limit: int) -> str:
+     """Return ``text`` shortened to ``limit`` characters plus an ellipsis."""
++    if len(text) <= limit:
++        return text
+     return text[:limit] + ELLIPSIS

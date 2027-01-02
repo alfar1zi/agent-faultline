@@ -1,0 +1,14 @@
+commit f542acc3552bce7097be8ccc92e39275c2af5ee2
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 14:02:16 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 14:02:16 2027 +0700
+
+    Fix flag option help ignoring default_map
+    
+    get_help_record chose the bool-flag help string from self.default
+    instead of the value resolved through Context.default_map.
+
+ src/click/core.py              |  2 +-
+ tests/test_flag_default_map.py | 31 +++++++++++++++++++++++++++++++
+ 2 files changed, 32 insertions(+), 1 deletion(-)

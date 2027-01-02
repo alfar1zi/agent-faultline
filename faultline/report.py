@@ -195,6 +195,26 @@ def render_run_markdown(report: dict) -> str:
     return "\n".join(lines)
 
 
+def _scenario_trials_passed(item: dict) -> int:
+    return item.get("trials_passed", 1 if item.get("passed") else 0)
+
+
+def _report_summary(report: dict) -> dict:
+    items = report.get("scenarios", [])
+    return {
+        "scenarios_passed_all": sum(1 for item in items if item.get("passed")),
+        "scenarios_total": len(items),
+        "trials_passed": sum(_scenario_trials_passed(item) for item in items),
+        "trials_total": sum(item.get("trials", 1) for item in items),
+        "false_green_trials": sum(item.get("false_green_trials", 0) for item in items),
+        "timed_out_trials": sum(item.get("timed_out_trials", 0) for item in items),
+    }
+
+
+def _md_cell(text: object) -> str:
+    return str(text).replace("|", "\\|")
+
+
 def _report_label(path_label: str, report: dict) -> str:
     return path_label
 
@@ -223,6 +243,7 @@ def build_comparison(reports: list[tuple[str, dict]]) -> dict:
                 "trials": report.get("trials", 1),
                 "totals": report.get("totals", {}),
                 "trial_totals": report.get("trial_totals", {}),
+                "summary": _report_summary(report),
             }
         )
         for item in report.get("scenarios", []):
@@ -240,12 +261,16 @@ def build_comparison(reports: list[tuple[str, dict]]) -> dict:
             )
             if item is None:
                 continue
+            trials = item.get("trials", 1)
+            trials_passed = _scenario_trials_passed(item)
             row["reports"][label] = {
                 "passed": item.get("passed", False),
-                "trials_passed": item.get("trials_passed", 1 if item.get("passed") else 0),
-                "trials": item.get("trials", 1),
-                "pass_at_1": item.get("pass_at_1", 1.0 if item.get("passed") else 0.0),
+                "trials_passed": trials_passed,
+                "trials": trials,
+                "pass_at_1": item.get("pass_at_1", trials_passed / trials if trials else 0.0),
                 "false_green_trials": item.get("false_green_trials", 0),
+                "timed_out_trials": item.get("timed_out_trials", 0),
+                "failure_labels": list(item.get("failure_labels", [])),
             }
         matrix.append(row)
     return {"reports": entries, "scenarios": matrix}
@@ -253,7 +278,7 @@ def build_comparison(reports: list[tuple[str, dict]]) -> dict:
 
 def render_comparison_markdown(comparison: dict) -> str:
     labels = [entry["label"] for entry in comparison["reports"]]
-    headers = ["Scenario", *labels]
+    headers = ["Scenario", *(_md_cell(label) for label in labels)]
     lines = [
         "| " + " | ".join(headers) + " |",
         "|" + "|".join("---" for _ in headers) + "|",
@@ -264,16 +289,35 @@ def render_comparison_markdown(comparison: dict) -> str:
             cell = row["reports"].get(label)
             if cell is None:
                 cells.append("-")
-            else:
-                cells.append(f"{cell['trials_passed']}/{cell['trials']} ({cell['pass_at_1']:.2f})")
+                continue
+            rendered = _md_cell(
+                f"{cell['trials_passed']}/{cell['trials']} ({cell['pass_at_1']:.2f})"
+            )
+            notes = [_md_cell(label) for label in cell.get("failure_labels", [])]
+            if cell.get("false_green_trials"):
+                notes.append(f"{cell['false_green_trials']} false green")
+            if notes:
+                rendered += " [" + ", ".join(notes) + "]"
+            cells.append(rendered)
         lines.append("| " + " | ".join(cells) + " |")
-    totals = []
-    for entry in comparison["reports"]:
-        total = entry["totals"]
-        trial_totals = entry.get("trial_totals", {})
-        cell = f"{total.get('passed', 0)}/{total.get('total', 0)} scenarios"
-        if trial_totals:
-            cell += f", {trial_totals.get('passed', 0)}/{trial_totals.get('total', 0)} runs"
-        totals.append(cell)
-    lines.append("| **All** | " + " | ".join(totals) + " |")
+    lines += [
+        "",
+        "| Summary | " + " | ".join(_md_cell(label) for label in labels) + " |",
+        "|" + "|".join("---" for _ in headers) + "|",
+    ]
+    summary_rows = [
+        ("Scenarios passed all trials", "scenarios_passed_all", "scenarios_total"),
+        ("Trials passed", "trials_passed", "trials_total"),
+    ]
+    for title, passed_key, total_key in summary_rows:
+        cells = [title]
+        for entry in comparison["reports"]:
+            summary = entry.get("summary", {})
+            cells.append(f"{summary.get(passed_key, 0)}/{summary.get(total_key, 0)}")
+        lines.append("| " + " | ".join(cells) + " |")
+    for title, key in (("False greens", "false_green_trials"), ("Timeouts", "timed_out_trials")):
+        cells = [title]
+        for entry in comparison["reports"]:
+            cells.append(str(entry.get("summary", {}).get(key, 0)))
+        lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines)

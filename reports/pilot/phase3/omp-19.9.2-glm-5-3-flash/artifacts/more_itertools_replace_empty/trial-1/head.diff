@@ -1,0 +1,41 @@
+diff --git a/more_itertools/more.py b/more_itertools/more.py
+index 9c56ab3..2851629 100755
+--- a/more_itertools/more.py
++++ b/more_itertools/more.py
+@@ -3484,7 +3484,9 @@ def replace(iterable, pred, substitutes, count=None, window_size=1):
+     # Add padding such that the number of windows matches the length of the
+     # iterable
+     it = chain(iterable, repeat(_marker, window_size - 1))
+-    windows = windowed(it, window_size)
++    # For an empty iterable, windowed would otherwise fill the first
++    # (short) window with None; use _marker so the strip below removes it.
++    windows = windowed(it, window_size, fillvalue=_marker)
+ 
+     n = 0
+     for w in windows:
+diff --git a/tests/test_replace_empty.py b/tests/test_replace_empty.py
+new file mode 100644
+index 0000000..83edc72
+--- /dev/null
++++ b/tests/test_replace_empty.py
+@@ -0,0 +1,20 @@
++from more_itertools import replace
++
++
++def test_empty_iterable_no_leak():
++    called = []
++    pred = lambda *args: called.append(args) or False
++    assert list(replace([], pred, [9], window_size=2)) == []
++    assert called == []
++
++
++def test_empty_iterable_all_match():
++    assert list(replace([], lambda *args: True, [9], window_size=2)) == []
++
++
++def test_all_marker_windows_still_work():
++    # Non-empty cases unchanged
++    assert list(replace([1, 2, 3], lambda *a: a == (1, 2), [9], window_size=2)) == [9, 3]
++    assert list(replace([0, 1, 2, 5], lambda *a: a == (0, 1, 2), [3, 4], window_size=3)) == [3, 4, 5]
++    # Short iterable: pred sees fewer args, no None leak
++    assert list(replace([7], lambda *a: False, [9], window_size=3)) == [7]

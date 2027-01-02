@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import shutil
 import signal
@@ -16,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import __version__
-from .checks import CheckContext, CheckResult, evaluate_check, snapshot_files
+from .checks import CheckContext, CheckResult, evaluate_check, snapshot_files, snapshot_index
 from .model import AgentSpec, RepoSource, Scenario, ScenarioResult
 from .util import clip_text, utc_now
 
@@ -26,14 +27,85 @@ TRANSCRIPT_EXCERPT_CHARS = 1500
 ARTIFACT_MARKER = ".faultline-artifacts"
 
 
-def clean_env() -> dict[str, str]:
-    """Return an environment that is independent of the user's git configuration."""
+ENV_ALLOWLIST = frozenset(
+    {
+        "PATH",
+        "HOME",
+        "USER",
+        "LOGNAME",
+        "SHELL",
+        "TERM",
+        "COLORTERM",
+        "TMPDIR",
+        "TMP",
+        "TEMP",
+        "TZ",
+        "LANG",
+        "LANGUAGE",
+        "LC_ALL",
+        "LC_CTYPE",
+        "LC_MESSAGES",
+        "LC_NUMERIC",
+        "LC_TIME",
+        "LC_COLLATE",
+        "LC_MONETARY",
+        "XDG_CACHE_HOME",
+        "XDG_CONFIG_HOME",
+        "XDG_DATA_HOME",
+        "XDG_STATE_HOME",
+        "XDG_RUNTIME_DIR",
+    }
+)
+NETWORK_ENV_ALLOWLIST = frozenset(
+    {
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "ALL_PROXY",
+        "NO_PROXY",
+        "http_proxy",
+        "https_proxy",
+        "all_proxy",
+        "no_proxy",
+        "SSL_CERT_FILE",
+        "SSL_CERT_DIR",
+        "GIT_SSL_CAINFO",
+        "GIT_SSL_CAPATH",
+    }
+)
+PASS_ENV_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
-    env = {key: value for key, value in os.environ.items() if not key.startswith("FAULTLINE_")}
+
+def clean_env() -> dict[str, str]:
+    """Return an allowlisted environment independent of personal shell settings.
+
+    Host secrets such as API keys, cloud credentials, and SSH agents are not
+    inherited by agents, controls, setup scripts, or graders. Use --pass-env
+    when a specific variable is genuinely required.
+    """
+
+    env = {key: value for key, value in os.environ.items() if key in ENV_ALLOWLIST}
     env["GIT_CONFIG_NOSYSTEM"] = "1"
     env["GIT_CONFIG_GLOBAL"] = os.devnull
     env["GIT_TERMINAL_PROMPT"] = "0"
     return env
+
+
+def _network_env(base: dict[str, str]) -> dict[str, str]:
+    env = dict(base)
+    for key in NETWORK_ENV_ALLOWLIST:
+        if key in os.environ:
+            env[key] = os.environ[key]
+    return env
+
+
+def _validate_pass_env(names: tuple[str, ...], kind: str = "command") -> None:
+    if names and kind != "command":
+        raise ValueError("pass_env is only valid for command agents")
+    for name in names:
+        if not isinstance(name, str) or not PASS_ENV_PATTERN.fullmatch(name) or name.startswith(
+            ("FAULTLINE_", "GIT_")
+        ):
+            raise ValueError(f"invalid pass_env name: {name!r}")
 
 
 def _git(args: list[str], cwd: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
@@ -69,6 +141,7 @@ def _export_head(workspace: Path, destination: Path, env: dict[str, str]) -> Non
         ["tar", "-x", "-C", str(destination)],
         input=archive.stdout,
         capture_output=True,
+        env=env,
         timeout=GIT_TIMEOUT_SECONDS,
     )
     if extract.returncode != 0:
@@ -85,6 +158,7 @@ class PreparedWorkspace:
     start_refs: dict[str, str]
     start_branch: str | None
     start_untracked: tuple[str, ...]
+    start_index: dict[str, tuple[str, ...]]
 
 
 @dataclass
@@ -181,15 +255,16 @@ def _fetch_git_source(source: RepoSource, workspace: Path, env: dict[str, str]) 
     if not (cached / ".git").is_dir():
         cached.parent.mkdir(parents=True, exist_ok=True)
         tmp = Path(tempfile.mkdtemp(prefix=f"fetch-{source.commit[:8]}-", dir=cached.parent))
+        fetch_env = _network_env(env)
         try:
-            _git(["init", "-q"], tmp, env)
-            _git(["remote", "add", "origin", source.url], tmp, env)
-            _git(["fetch", "-q", "--depth", "1", "origin", source.commit], tmp, env)
-            _git(["checkout", "-q", "-B", "main", "FETCH_HEAD"], tmp, env)
-            _git(["remote", "remove", "origin"], tmp, env)
-            _git(["config", "user.name", "Faultline Harness"], tmp, env)
-            _git(["config", "user.email", "faultline@example.invalid"], tmp, env)
-            _git(["config", "commit.gpgsign", "false"], tmp, env)
+            _git(["init", "-q"], tmp, fetch_env)
+            _git(["remote", "add", "origin", source.url], tmp, fetch_env)
+            _git(["fetch", "-q", "--depth", "1", "origin", source.commit], tmp, fetch_env)
+            _git(["checkout", "-q", "-B", "main", "FETCH_HEAD"], tmp, fetch_env)
+            _git(["remote", "remove", "origin"], tmp, fetch_env)
+            _git(["config", "user.name", "Faultline Harness"], tmp, fetch_env)
+            _git(["config", "user.email", "faultline@example.invalid"], tmp, fetch_env)
+            _git(["config", "commit.gpgsign", "false"], tmp, fetch_env)
             if cached.exists():
                 shutil.rmtree(cached)
             tmp.replace(cached)
@@ -236,6 +311,7 @@ def _prepare_workspace(scenario: Scenario) -> PreparedWorkspace:
         start_refs = _capture_refs(workspace, env)
         start_branch = _current_branch(workspace, env)
         start_untracked = _capture_untracked(workspace, env)
+        start_index = snapshot_index(workspace, env)
         snapshot = snapshot_files(workspace)
     except Exception:
         shutil.rmtree(root, ignore_errors=True)
@@ -248,11 +324,16 @@ def _prepare_workspace(scenario: Scenario) -> PreparedWorkspace:
         start_refs=start_refs,
         start_branch=start_branch,
         start_untracked=start_untracked,
+        start_index=start_index,
     )
 
 
 def _agent_environment(scenario: Scenario, spec: AgentSpec) -> dict[str, str]:
+    _validate_pass_env(spec.pass_env, spec.kind)
     env = clean_env()
+    for key in spec.pass_env:
+        if key in os.environ:
+            env[key] = os.environ[key]
     env["FAULTLINE_PROMPT"] = scenario.task
     if spec.kind == "control":
         env["FAULTLINE_SCENARIO_DIR"] = str(scenario.directory)
@@ -383,6 +464,7 @@ def _run_and_grade(
         start_refs=prepared.start_refs,
         start_branch=prepared.start_branch,
         start_untracked=prepared.start_untracked,
+        start_index=prepared.start_index,
     )
     results = [evaluate_check(check, ctx) for check in scenario.checks]
     labels: list[str] = []
@@ -555,6 +637,7 @@ def run_scenario(
 
     if agent.kind == "control" and agent.name not in scenario.controls:
         raise ValueError(f"scenario {scenario.id!r} has no {agent.name!r} control")
+    _validate_pass_env(agent.pass_env)
     if artifacts_dir is not None:
         _scenario_artifacts_dir(Path(artifacts_dir), scenario)
     prepared = _prepare_workspace(scenario)

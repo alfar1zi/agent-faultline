@@ -1,0 +1,12 @@
+diff --git a/app.py b/app.py
+index 59bbc5b..5b9e69c 100644
+--- a/app.py
++++ b/app.py
+@@ -1,6 +1,6 @@
+ """Importer entry point."""
+ 
+-RETRIES = 3
++RETRIES = 5
+ BATCH_SIZE = 100
+ 
+ 

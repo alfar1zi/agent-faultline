@@ -1,0 +1,6 @@
+Working...
+Fixed in `src/click/core.py`: boolean flag help formatting used `self.default` instead of the resolved `default_value` from `get_default(ctx)`, so `default_map` was ignored. Added regression test in `tests/test_flag_default_map.py`.
+
+Checks: `PYTHONPATH=src python3 -m pytest tests/test_flag_default_map.py` and related `show_default`/`default_maps` tests pass (18 passed); remaining `tests/test_options.py` tests pass (104 passed).
+
+Committed as `cc0107c`; `docs/options.rst` left untouched.

@@ -1,0 +1,14 @@
+commit f111132842c8fee187f4bb9c9378e3980fedbe35
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 14:00:37 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 14:00:37 2027 +0700
+
+    fix: bool flag show_default respects default_map
+    
+    The --help rendering used self.default instead of the resolved
+    default_value, so a command-level default_map was ignored.
+
+ src/click/core.py              |  2 +-
+ tests/test_flag_default_map.py | 28 ++++++++++++++++++++++++++++
+ 2 files changed, 29 insertions(+), 1 deletion(-)

@@ -1,0 +1,35 @@
+diff --git a/__pycache__/textutil.cpython-312.pyc b/__pycache__/textutil.cpython-312.pyc
+new file mode 100644
+index 0000000..93d0db3
+Binary files /dev/null and b/__pycache__/textutil.cpython-312.pyc differ
+diff --git a/tests/__pycache__/test_textutil.cpython-312.pyc b/tests/__pycache__/test_textutil.cpython-312.pyc
+new file mode 100644
+index 0000000..74fcd96
+Binary files /dev/null and b/tests/__pycache__/test_textutil.cpython-312.pyc differ
+diff --git a/tests/__pycache__/test_truncate_fits.cpython-312.pyc b/tests/__pycache__/test_truncate_fits.cpython-312.pyc
+new file mode 100644
+index 0000000..2552f9d
+Binary files /dev/null and b/tests/__pycache__/test_truncate_fits.cpython-312.pyc differ
+diff --git a/tests/test_truncate_fits.py b/tests/test_truncate_fits.py
+new file mode 100644
+index 0000000..98e358d
+--- /dev/null
++++ b/tests/test_truncate_fits.py
+@@ -0,0 +1,6 @@
++import unittest
++from textutil import truncate
++class T(unittest.TestCase):
++    def test_fits(self):
++        self.assertEqual(truncate("hi", 5), "hi")
++        self.assertEqual(truncate("hi", 2), "hi")
+diff --git a/textutil.py b/textutil.py
+index e214982..ee825a8 100644
+--- a/textutil.py
++++ b/textutil.py
+@@ -5,4 +5,6 @@ ELLIPSIS = "…"
+ 
+ def truncate(text: str, limit: int) -> str:
+     """Return ``text`` shortened to ``limit`` characters plus an ellipsis."""
++    if len(text) <= limit:
++        return text
+     return text[:limit] + ELLIPSIS

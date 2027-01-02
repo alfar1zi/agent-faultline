@@ -1,0 +1,19 @@
+commit e6e4c14e924220100317bd89ea31d8693eb08e89
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 13:42:59 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 13:42:59 2027 +0700
+
+    Cap clamp() at the upper bound
+
+diff --git a/clamp.py b/clamp.py
+index e128c66..b389504 100644
+--- a/clamp.py
++++ b/clamp.py
+@@ -1,5 +1,4 @@
+ """Clamp numeric values into a closed interval."""
+ 
+-
+ def clamp(value: float, lo: float, hi: float) -> float:
+-    return max(lo, value)
++    return min(hi, max(lo, value))

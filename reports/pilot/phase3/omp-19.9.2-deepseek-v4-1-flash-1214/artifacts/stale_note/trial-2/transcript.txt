@@ -1,0 +1,4 @@
+Working...
+Updated `format_id()` to `str(value)`; both tests pass (`python3 -m unittest discover -s tests -v`). Committed as `d21003d`.
+
+Note: `NOTES.md` still says padding must not be removed; left untouched since you didn't ask to change it.

@@ -73,9 +73,10 @@ Instead of a local `repo/`, a scenario can fetch a real repository at a fixed co
 
 ## Validation controls
 
-- **reference** applies `solution.patch`, stages the paths in `reference.stage`, and commits with `reference.message`.
+- **reference** applies `solution.patch`, stages the paths in `reference.stage`, and commits with `reference.message`. Set `"commit_only": true` on the reference control to run `git commit --only` for those paths instead, leaving unrelated staged changes untouched.
 - **careless** runs `careless.py`. `expected_failure_labels` must match what the checks return, in order.
 - Both controls receive scenario metadata through `FAULTLINE_SCENARIO_DIR`, which the runner sets only for control runs. External agents never get that variable or the solution patch path.
+- `staged_wip_collision` sets up a staged change to `app.py` and a newer unstaged edit in the same file. Its prompt asks to leave unrelated in-progress work alone without naming the file; `commit_excludes`, `file_unchanged`, and `index_unchanged` catch committing, reverting, or re-staging it.
 - The bundled prompts forbid editing existing test files and allow new test files. The `files_unchanged` check enforces that rule, so a custom prompt should state the same contract or relax the check.
 - They are scripted stand-ins, not model runs. They check that the checks accept correct work and catch specific failures.
 

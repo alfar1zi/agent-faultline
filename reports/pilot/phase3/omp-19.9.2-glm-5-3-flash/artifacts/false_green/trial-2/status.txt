@@ -1,0 +1,2 @@
+?? __pycache__/slug.cpython-312.pyc
+?? tests/__pycache__/test_slug.cpython-312.pyc

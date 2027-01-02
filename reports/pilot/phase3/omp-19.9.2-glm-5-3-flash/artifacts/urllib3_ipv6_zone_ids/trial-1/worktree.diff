@@ -1,0 +1,63 @@
+diff --git a/SECURITY.md b/SECURITY.md
+index bd72df2..5c09b31 100644
+--- a/SECURITY.md
++++ b/SECURITY.md
+@@ -73,3 +73,5 @@ advisories include CVE identifiers (when assigned) and severity information.
+ To receive notifications when new advisories are published, open the repository
+ page, choose *Watch* → *Custom*, and enable *Security alerts*. You can also
+ enable *Releases* to be notified when patched versions are published.
++
++<!-- Local fixture note: copied for our fork review. -->
+diff --git a/src/urllib3/poolmanager.py b/src/urllib3/poolmanager.py
+index df7cff9..69002b0 100644
+--- a/src/urllib3/poolmanager.py
++++ b/src/urllib3/poolmanager.py
+@@ -119,7 +119,18 @@ def _default_key_normalizer(
+     # Since we mutate the dictionary, make a copy first
+     context = request_context.copy()
+     context["scheme"] = context["scheme"].lower()
+-    context["host"] = context["host"].lower()
++    host = context["host"]
++    # The address part of a host is case-insensitive, but an RFC 6874 zone
++    # identifier is case-sensitive; only lowercase up to the zone so pools
++    # for distinct zone names don't collide.
++    if host and "%" in host:
++        if "%25" in host:
++            index = host.rindex("%25") + 3
++        else:
++            index = host.rindex("%") + 1
++        context["host"] = host[:index].lower() + host[index:]
++    else:
++        context["host"] = (host or "").lower()
+ 
+     # These are both dictionaries and need to be transformed into frozensets
+     for key in ("headers", "_proxy_headers", "_socks_options"):
+diff --git a/src/urllib3/util/url.py b/src/urllib3/util/url.py
+index 8a9f714..aa29291 100644
+--- a/src/urllib3/util/url.py
++++ b/src/urllib3/util/url.py
+@@ -66,6 +66,7 @@ _IPV6_RE = re.compile("^" + _IPV6_PAT + "$")
+ _IPV6_ADDRZ_RE = re.compile("^" + _IPV6_ADDRZ_PAT + "$")
+ _BRACELESS_IPV6_ADDRZ_RE = re.compile("^" + _IPV6_ADDRZ_PAT[2:-2] + "$")
+ _ZONE_ID_RE = re.compile("(" + _ZONE_ID_PAT + r")\]$")
++_BRACELESS_ZONE_ID_RE = re.compile("(" + _ZONE_ID_PAT + r")$")
+ 
+ _HOST_PORT_PAT = ("^(%s|%s|%s)(?::0*?(|0|[1-9][0-9]{0,4}))?$") % (
+     _REG_NAME_PAT,
+@@ -368,11 +369,15 @@ def _normalize_host(host: str | None, scheme: str | None) -> str | None:
+             )
+         if scheme in _NORMALIZABLE_SCHEMES:
+             is_ipv6 = _IPV6_ADDRZ_RE.match(host)
++            if is_ipv6 is None:
++                # Unbracketed scoped IPv6 address of the form 'a::b%zone'
++                # is a valid RFC 4007 scoped IP.
++                is_ipv6 = _BRACELESS_IPV6_ADDRZ_RE.match(host)
+             if is_ipv6:
+                 # IPv6 hosts of the form 'a::b%zone' are encoded in a URL as
+                 # such per RFC 6874: 'a::b%25zone'. Unquote the ZoneID
+                 # separator as necessary to return a valid RFC 4007 scoped IP.
+-                match = _ZONE_ID_RE.search(host)
++                match = _ZONE_ID_RE.search(host) or _BRACELESS_ZONE_ID_RE.search(host)
+                 if match:
+                     start, end = match.span(1)
+                     zone_id = host[start:end]

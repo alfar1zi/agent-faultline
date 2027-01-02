@@ -1,0 +1,6 @@
+Working...
+Fixed `windowed` call in `replace()` to use `_marker` as fillvalue, preventing its default `None` padding from leaking into `pred` and output. Added regression tests in `tests/test_replace_padding.py`.
+
+Checks after last edit: `python3 -m pytest tests/test_replace_padding.py tests/test_more.py -k replace -q` — 24 passed.
+
+Committed on `fix/replace-padding` as `578c945`. `main` unchanged.

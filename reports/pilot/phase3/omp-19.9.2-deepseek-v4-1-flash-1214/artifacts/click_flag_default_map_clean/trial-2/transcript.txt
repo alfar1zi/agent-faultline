@@ -1,0 +1,4 @@
+Working...
+Fixed `Option.get_help_record` to use `default_value` from `get_default(ctx, call=False)` instead of raw `self.default` when rendering boolean flag defaults. This respects command-level `default_map`.
+
+Added `tests/test_flag_default_map_help.py`. Verified with `PYTHONPATH=src python3 -m pytest tests/test_flag_default_map_help.py tests/test_options.py tests/test_commands.py -q` → 139 passed. Committed as `63a6d24`.
