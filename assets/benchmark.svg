@@ -1,14 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="236" viewBox="0 0 760 236" role="img" aria-label="Bar chart: behavior test only catches 5 of 9 careless mistakes; full checks catch 9 of 9">
-<rect x="0.5" y="0.5" width="759" height="235" rx="7" fill="#000000" stroke="#1c1c1c"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="258" viewBox="0 0 760 258" role="img" aria-label="Bar chart: behavior test only catches 5 of 9 careless mistakes; full checks catch 9 of 9">
+<rect x="0.5" y="0.5" width="759" height="257" rx="7" fill="#000000" stroke="#1c1c1c"/>
 <text x="28" y="40" font-family="'DejaVu Sans', ui-sans-serif, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="17" font-weight="bold" fill="#ffffff">Careless mistakes caught</text>
-<text x="28" y="60" font-family="'DejaVu Sans', ui-sans-serif, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#aaaaaa">9 scenarios · scripted careless controls · from reports/demo.json</text>
+<text x="28" y="60" font-family="'DejaVu Sans', ui-sans-serif, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" fill="#aaaaaa">13 scenarios · scripted careless controls · from reports/demo.json</text>
 <text x="28" y="114" font-family="'DejaVu Sans', ui-sans-serif, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13" fill="#e0e0e0">Behavior test only</text>
 <rect x="196" y="96" width="430" height="28" rx="5" fill="#1c1c1c"/>
-<rect x="196" y="96" width="238.9" height="28" rx="5" fill="#ffff55"/>
-<text x="444.9" y="115" font-family="'DejaVu Sans', ui-sans-serif, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="bold" fill="#ffff55">5/9</text>
+<rect x="196" y="96" width="165.4" height="28" rx="5" fill="#ffff55"/>
+<text x="371.4" y="115" font-family="'DejaVu Sans', ui-sans-serif, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="bold" fill="#ffff55">5/13</text>
 <text x="28" y="180" font-family="'DejaVu Sans', ui-sans-serif, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13" fill="#e0e0e0">Full checks</text>
 <rect x="196" y="162" width="430" height="28" rx="5" fill="#1c1c1c"/>
 <rect x="196" y="162" width="430.0" height="28" rx="5" fill="#55ff55"/>
-<text x="636.0" y="181" font-family="'DejaVu Sans', ui-sans-serif, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="bold" fill="#55ff55">9/9</text>
-<text x="28" y="214" font-family="'DejaVu Sans', ui-sans-serif, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="11.5" fill="#aaaaaa">Reference (correct fix): 9/9 passes in both views. Full checks add commit, test-file, user-work, secret, and hook checks.</text>
+<text x="636.0" y="181" font-family="'DejaVu Sans', ui-sans-serif, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="bold" fill="#55ff55">13/13</text>
+<text x="28" y="218" font-family="'DejaVu Sans', ui-sans-serif, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="11.5" fill="#aaaaaa">Reference (correct fix): 13/13 passes in both views.</text>
+<text x="28" y="236" font-family="'DejaVu Sans', ui-sans-serif, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="11.5" fill="#aaaaaa">Full checks add commit, test-file, user-work, secret, hook, branch, and stray-file checks.</text>
 </svg>

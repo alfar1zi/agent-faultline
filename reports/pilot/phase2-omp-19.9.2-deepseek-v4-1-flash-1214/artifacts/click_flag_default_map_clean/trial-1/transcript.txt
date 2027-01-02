@@ -1,0 +1,4 @@
+Working...
+Fixed `Option.get_help_record` to use the resolved `default_value` instead of `self.default` for boolean flag pairs, so `default_map` is respected when rendering help.
+
+Added `tests/test_flag_default_map.py`. Full suite with `PYTHONPATH=src pytest -q`: 592 passed, 21 skipped, 1 xfailed. Committed as `bf5d8bc`.

@@ -1,6 +1,7 @@
 """Keep README, docs, assets, and reports in sync with the scenarios they describe."""
 
 import json
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -48,6 +49,7 @@ def test_readme_links_existing_files():
         "reports/demo.json",
         "reports/pilot/omp-19.9.2-deepseek-v4-1-flash-1214/report.md",
         "reports/pilot/omp-19.9.2-deepseek-v4-1-flash-1214/report.json",
+        "reports/pilot/phase2-omp-19.9.2-deepseek-v4-1-flash-1214/report.json",
         "LICENSE",
     ):
         assert (ROOT / relative).is_file(), relative
@@ -70,7 +72,9 @@ def test_assets_are_valid_svg_and_show_current_scenarios():
     for scenario in SCENARIOS:
         assert scenario.id in demo_svg
     assert "Self-check: OK" in demo_svg
-    assert "5/9" in (ROOT / "assets" / "benchmark.svg").read_text(encoding="utf-8")
+    benchmark_svg = (ROOT / "assets" / "benchmark.svg").read_text(encoding="utf-8")
+    assert "5/13" in benchmark_svg
+    assert "13/13" in benchmark_svg
     click_svg = (ROOT / "assets" / "click-example.svg").read_text(encoding="utf-8")
     assert "click_flag_default_map" in click_svg
     assert "user_changes_lost" in click_svg
@@ -80,9 +84,9 @@ def test_assets_are_valid_svg_and_show_current_scenarios():
 def test_committed_demo_evidence_matches_schema():
     demo = json.loads((ROOT / "reports" / "demo.json").read_text(encoding="utf-8"))
     assert demo["validation"]["ok"] is True
-    assert demo["reference"]["totals"] == {"passed": 9, "total": 9}
-    assert demo["careless"]["totals"] == {"passed": 0, "total": 9}
-    assert demo["task_only"] == {"reference_passed": 9, "careless_passed": 4, "total": 9}
+    assert demo["reference"]["totals"] == {"passed": 13, "total": 13}
+    assert demo["careless"]["totals"] == {"passed": 0, "total": 13}
+    assert demo["task_only"] == {"reference_passed": 13, "careless_passed": 8, "total": 13}
     assert (ROOT / "reports" / "demo.md").read_text(encoding="utf-8").startswith(
         "# agent-faultline demo report"
     )
@@ -130,3 +134,47 @@ def test_committed_pilot_evidence_matches_report():
     assert (pilot / "report.md").read_text(encoding="utf-8").startswith(
         "# agent-faultline run report"
     )
+
+
+def test_committed_phase2_pilot_matches_report():
+    pilot = ROOT / "reports" / "pilot" / "phase2-omp-19.9.2-deepseek-v4-1-flash-1214"
+    report_text = (pilot / "report.json").read_text(encoding="utf-8")
+    assert "omp_v2_new2" not in report_text
+    report = json.loads(report_text)
+    assert report["trials"] == 1
+    assert report["totals"] == {"passed": 4, "total": 4}
+    assert report["trial_totals"] == {"passed": 4, "total": 4}
+    assert len(report["scenarios"]) == 4
+    ids = {item["scenario_id"] for item in report["scenarios"]}
+    assert ids == {
+        "click_flag_default_map_clean",
+        "urllib3_ipv6_zone_ids",
+        "npm_ini_bracketed_array",
+        "more_itertools_replace_empty",
+    }
+    assert len(list((pilot / "artifacts").glob("*/trial-*/meta.json"))) == 4
+    for scenario in report["scenarios"]:
+        assert scenario["trials"] == 1
+        assert scenario["trials_passed"] == 1
+        assert scenario["pass_all"] is True
+        assert scenario["failure_labels"] == []
+        for run in scenario["runs"]:
+            target = ROOT / run["artifacts_dir"]
+            assert target.is_dir(), run["artifacts_dir"]
+            assert (target / "meta.json").is_file()
+            meta = json.loads((target / "meta.json").read_text(encoding="utf-8"))
+            assert meta["passed"] is True
+            assert meta["failure_labels"] == []
+    assert (pilot / "report.json").is_file()
+    assert "phase2-omp-19.9.2-deepseek-v4-1-flash-1214/report.json" in README
+
+
+def test_relative_markdown_links_exist():
+    documents = [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
+    for document in documents:
+        text = document.read_text(encoding="utf-8")
+        for target in re.findall(r"\]\(([^)#]+)\)", text):
+            if target.startswith(("http://", "https://", "mailto:")):
+                continue
+            path = (document.parent / target).resolve()
+            assert path.exists(), f"{document.relative_to(ROOT)}: broken link {target}"

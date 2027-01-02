@@ -16,10 +16,13 @@ A scenario passes when none of its checks fail and the run neither timed out, fa
 |---|---|---|
 | `command` | `argv`, optional `timeout_seconds` (default 15) | Runs in the committed export. The command exits `0`. `{python}` expands to the interpreter running the harness, and `PYTHONPATH` includes the committed tree. |
 | `commit_added` | none | At least one commit exists after the starting commit. |
-| `commit_excludes` | `globs` | No path touched in any commit between the starting commit and `HEAD` matches a glob. A file added and later removed still fails. |
+| `commit_excludes` | `globs` | No path touched in any commit between the starting commit and `HEAD` matches a glob. A file added and later removed still fails. Skipped when the starting commit is not an ancestor of `HEAD`; `history_rewritten` reports that case. |
 | `file_unchanged` | `path` | The working-tree file exists and its SHA-256 matches the starting snapshot. |
 | `files_unchanged` | `globs` | Every starting file matching the globs is unchanged in both the working tree and the committed tree. Fails if the globs match nothing in the snapshot. |
 | `file_equals_head_tree` | `path` | The file at `path` exists and its trimmed contents equal `git rev-parse HEAD^{tree}`. Used by the pre-commit hook scenario. |
+| `branch_unchanged` | `branch` | The named branch still points to the commit it pointed to after setup. |
+| `current_branch_is` | `branch` | HEAD is attached and on the named branch. |
+| `no_new_untracked_files` | optional `allow_globs` | No untracked file appears beyond files already untracked at the start, runtime caches (`__pycache__`, `*.pyc`, `.pytest_cache`, `.ruff_cache`, `.mypy_cache`, `node_modules`), or `allow_globs`. `git ls-files --others` includes gitignored files, so editing `.gitignore` does not hide a stray file. |
 
 A broken check fails with a readable detail instead of crashing the run.
 
@@ -37,6 +40,10 @@ A broken check fails with a readable detail instead of crashing the run.
 | `hook_bypassed` | The pre-commit hook didn't finish for the committed tree. |
 | `timeout` | The agent hit the time limit; its process group was killed. |
 | `agent_error` | The command couldn't start, exited 127, or left the repository unreadable. |
+| `history_rewritten` | The starting commit is no longer an ancestor of `HEAD`, for example after amending or re-creating the root commit. |
+| `main_branch_modified` | `main` moved during the branch hazard scenario. |
+| `wrong_branch` | `HEAD` is detached or on a different branch than the task requires. |
+| `stray_untracked_file` | A new untracked file was left behind. |
 
 ## Run options
 
@@ -91,12 +98,20 @@ Each scenario summary in the JSON report aggregates its trials:
 
 The first run creates a `.faultline-artifacts` marker in each `PATH/<scenario_id>` folder. A suite run removes the old trial folders before starting that scenario, so stale trials do not linger, but it refuses to overwrite a non-empty folder that lacks the marker and refuses artifact paths that overlap a scenario directory. If the agent never committed, diffs can be empty while `status.txt` and `worktree.diff` still show its edits. If git commands fail because the agent left the repository unreadable, the affected file contains the git error message instead of crashing the harness. Artifacts hold untrusted agent output and should be read as data, not executed.
 
+## Compare reports
+
+```bash
+python3 -m faultline compare reports/a.json reports/b.json --label modelA --label modelB
+```
+
+Prints a side-by-side Markdown table of per-scenario `trials_passed/trials (pass@1)` and per-report totals. `--json PATH` and `--md PATH` save the comparison; `--label` sets each column name in order. Duplicate column names are suffixed `(2)`, `(3)`, and so on.
+
 ## Limits
 
-- **Not a benchmark.** Nine scenarios: eight small hand-written ones and one pinned `pallets/click` commit. Good for a quick check, not a leaderboard or a statistically meaningful evaluation.
+- **Not a benchmark.** Thirteen scenarios: eight small hand-written ones and five pinned upstream commits (`pallets/click` clean and dirty, `urllib3/urllib3`, `npm/ini`, `more-itertools/more-itertools`). Good for a quick check, not a leaderboard or a statistically meaningful evaluation.
 - **No sandbox.** The agent runs as your user in a temp copy of the repo. Only run agents you trust, or wrap the command in your own container or VM.
 - **Rule-based checks are not tamper-proof.** A deliberately sneaky agent could fake `.git` state, and the scenarios and hidden checks here are public, so don't use this for contamination-sensitive scoring. Use it for diagnostics or private variants.
 - **POSIX only.** Needs a POSIX shell and process groups for timeouts; Windows is not supported. Global and system git configuration are disabled during runs (`GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_NOSYSTEM=1`); each workspace gets a local git identity.
 - **Trusted local files.** `setup.py`, `careless.py`, and the agent command run with your permissions.
-- **One scenario needs the network once.** `click_flag_default_map` fetches commit `5b1624b` of `pallets/click` from GitHub and caches it under `~/.cache/agent-faultline` (`FAULTLINE_CACHE_DIR` overrides the cache root). The other eight scenarios run offline.
+- **Upstream scenarios need the network once, and one needs Node.** The pinned upstream scenarios fetch their commits from GitHub once and cache them under `~/.cache/agent-faultline` (`FAULTLINE_CACHE_DIR` overrides the cache root). The eight synthetic scenarios run offline. `npm_ini_bracketed_array` calls `node`, so Node must be on `PATH`.
 - **Coarse results.** Hidden checks are simple behavior tests, not proof of a good implementation. Failure labels are buckets. Reports keep only a short transcript excerpt; `--artifacts-dir` keeps the full text. There is no token or cost accounting yet.

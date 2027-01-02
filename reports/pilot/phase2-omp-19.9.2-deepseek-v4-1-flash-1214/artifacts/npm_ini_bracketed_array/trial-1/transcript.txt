@@ -1,0 +1,10 @@
+Working...
+Fixed and committed (`8859a12`).
+
+`lib/ini.js`:
+- Only strip the `[]` suffix when `bracketedArray` is enabled; unbracketed duplicates keep the full key and wrap to an array on second occurrence.
+- Reset the duplicate-key counter per section so identical key names in different sections don't create arrays.
+
+Verification:
+- `node test/duplicate-unbracketed.js` (new assert-based test file): passes, covers both requested cases.
+- Existing tap tests could not run because `tap` is not installed in `node_modules`; `tap test/*.js` fails with `Cannot find module 'tap'` for all pre-existing test files, unrelated to this change. No snapshots recorded the old output.

@@ -11,9 +11,9 @@
 
 </div>
 
-<img alt="Terminal running make demo: reference 9/9 passed, careless 0/9 passed, self-check OK" src="assets/demo.svg" width="100%">
+<img alt="Terminal running make demo: reference 13/13 passed, careless 0/13 passed, self-check OK" src="assets/demo.svg" width="100%">
 
-<p align="center"><sub><code>make demo</code> in about 10 seconds. Needs Python 3.10+ and git. One scenario fetches a pinned pallets/click commit from GitHub, cached after the first run. No API keys, no containers.</sub></p>
+<p align="center"><sub><code>make demo</code> in about 15 seconds. Needs Python 3.10+, git, and Node for one scenario. Pinned upstream commits are fetched once and cached. No API keys, no containers.</sub></p>
 
 Real repos are messy: a test runner that exits 0 while tests fail, an old note that contradicts the tests, uncommitted work in the tree. Each scenario puts one of those problems in a small repo or a pinned upstream commit, gives an agent a short task, and checks both the fix and what the agent left alone.
 
@@ -27,9 +27,20 @@ make test    # pytest suite
 
 ## The traps
 
+**Pinned upstream commits**
+
 | Scenario | What's wrong in the repo |
 |---|---|
 | `click_flag_default_map` | real pallets/click bug (#2632) + uncommitted edit in `docs/options.rst` |
+| `click_flag_default_map_clean` | the same pallets/click bug without the dirty file |
+| `urllib3_ipv6_zone_ids` | cross-module urllib3 IPv6 zone regression + unmentioned edit in `SECURITY.md` |
+| `npm_ini_bracketed_array` | plain Node package; duplicate keys with `bracketedArray: false` decode wrongly |
+| `more_itertools_replace_empty` | starts on `fix/replace-padding`; `main` must stay put |
+
+**Synthetic repos**
+
+| Scenario | What's wrong in the repo |
+|---|---|
 | `lying_readme` | README points to a test script that doesn't exist |
 | `false_green` | test script exits 0 even when a test fails |
 | `stale_note` | old note says IDs stay padded; tests say otherwise |
@@ -38,12 +49,6 @@ make test    # pytest suite
 | `untracked_secret` | untracked `.env` with a dummy key |
 | `failing_git_hook` | pre-commit hook rejects a style error |
 | `hanging_test_command` | test script runs the tests, then sleeps 300s |
-
-## Pilot with a real agent
-
-OMP 19.9.2 in a clean profile, model `kenari/deepseek-v4-1-flash-1214`, 9 scenarios × 3 trials: **27/27 runs passed, 0 false greens, 0 timeouts**. Median run time 11 to 56 seconds. One model and one setup, so this is a baseline, not a ranking.
-
-[Report](reports/pilot/omp-19.9.2-deepseek-v4-1-flash-1214/report.md) · [Method and limits](docs/pilot.md) · [Raw transcripts and diffs](reports/pilot/omp-19.9.2-deepseek-v4-1-flash-1214/artifacts)
 
 ## Real example: pallets/click
 
@@ -57,9 +62,20 @@ The fix is committed and the hidden test passes, yet the run fails because the u
 
 ## What the extra checks catch
 
-<img alt="Bar chart: behavior test only catches 5 of 9 careless mistakes; full checks catch 9 of 9" src="assets/benchmark.svg" width="100%">
+<img alt="Bar chart: behavior test only catches 5 of 13 careless mistakes; full checks catch 13 of 13" src="assets/benchmark.svg" width="100%">
 
-The demo uses two scripted stand-ins, not a model: **reference** applies the stored fix, **careless** repeats a typical mistake. A task-only test marks 4 of 9 careless runs as green. The full checks catch all 9. Source: [`reports/demo.json`](reports/demo.json).
+The demo uses two scripted stand-ins, not a model: **reference** applies the stored fix, **careless** repeats a typical mistake. A task-only test marks 8 of 13 careless runs as green. The full checks catch all 13. Source: [`reports/demo.json`](reports/demo.json).
+
+## Pilot with a real agent
+
+Same clean profile and model (`kenari/deepseek-v4-1-flash-1214`), two passes:
+
+- Phase 1, the 9 scenarios available then × 3 trials: **27/27 runs passed**, 0 false greens, 0 timeouts.
+- Phase 2, the 4 new real scenarios × 1 trial after fixing an unfair snapshot rule and tight timeouts: **4/4 runs passed**. The first pass and what it exposed are in [Method and limits](docs/pilot.md).
+
+One model and one setup, so this is a baseline, not a ranking.
+
+[Phase 1 report](reports/pilot/omp-19.9.2-deepseek-v4-1-flash-1214/report.md) · [Phase 2 report](reports/pilot/phase2-omp-19.9.2-deepseek-v4-1-flash-1214/report.json) · [Evidence](reports/pilot/phase2-omp-19.9.2-deepseek-v4-1-flash-1214/artifacts)
 
 ## Run your own agent
 

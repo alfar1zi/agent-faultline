@@ -1,0 +1,15 @@
+Working...
+Committed `99ac1b8`.
+
+Changes:
+- `src/urllib3/util/url.py`: accept bracketed and unbracketed scoped IPv6 in `_normalize_host`; preserve zone ID case via new `_lowercase_host`.
+- `src/urllib3/connectionpool.py`: preserve zone case in `_tunnel_host`.
+- `src/urllib3/poolmanager.py`: use zone-case-preserving host normalization in pool keys.
+- `test/test_ipv6_zone_case.py`: added tests for unbracketed hosts, bracketed URLs, distinct pools, and connect host.
+
+Checks run after last edit:
+- `test/test_ipv6_zone_case.py`: 6 passed.
+- `test/test_util.py`: 591 passed, 6 skipped.
+- Targeted `test_connectionpool.py` / `test_poolmanager.py` cases: 65 passed and 10 passed respectively.
+
+`SECURITY.md` was already modified and left uncommitted.

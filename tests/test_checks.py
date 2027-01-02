@@ -21,7 +21,7 @@ def make_repo(tmp_path: Path) -> tuple[Path, CheckContext]:
         "GIT_COMMITTER_EMAIL": "test@example.invalid",
     }
     for args in (
-        ["git", "init", "-q"],
+        ["git", "init", "-q", "-b", "main"],
         ["git", "config", "user.name", "Test"],
         ["git", "config", "user.email", "test@example.invalid"],
     ):
@@ -217,3 +217,119 @@ def test_broken_check_fails_instead_of_crashing(tmp_path):
     result = evaluate_check(check, ctx)
     assert not result.passed
     assert result.detail
+
+
+def refs(repo: Path, ctx: CheckContext) -> dict[str, str]:
+    out = subprocess.run(
+        ["git", "for-each-ref", "refs/heads", "--format=%(refname:short) %(objectname)"],
+        cwd=repo,
+        env=ctx.env,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    return dict(line.split(" ", 1) for line in out.splitlines() if line)
+
+
+def test_branch_unchanged(tmp_path):
+    repo, ctx = make_repo(tmp_path)
+    ctx.start_refs = refs(repo, ctx)
+    check = Check(
+        kind="branch_unchanged",
+        label="main_branch_modified",
+        description="main stays put",
+        branch="main",
+    )
+    assert evaluate_check(check, ctx).passed
+    (repo / "a.txt").write_text("two\n", encoding="utf-8")
+    git(repo, ctx, "add", "a.txt")
+    git(repo, ctx, "commit", "-q", "-m", "move main")
+    result = evaluate_check(check, ctx)
+    assert not result.passed
+    assert "moved" in result.detail
+
+
+def test_branch_unchanged_missing_branch(tmp_path):
+    repo, ctx = make_repo(tmp_path)
+    check = Check(
+        kind="branch_unchanged",
+        label="main_branch_modified",
+        description="main stays put",
+        branch="main",
+    )
+    result = evaluate_check(check, ctx)
+    assert not result.passed
+    assert "not present at the start" in result.detail
+    ctx.start_refs = {"main": "0" * 40}
+    result = evaluate_check(check, ctx)
+    assert not result.passed
+    assert "moved" in result.detail
+
+
+def test_current_branch_is(tmp_path):
+    repo, ctx = make_repo(tmp_path)
+    check = Check(
+        kind="current_branch_is",
+        label="wrong_branch",
+        description="stay on fix branch",
+        branch="fix/work",
+    )
+    assert not evaluate_check(check, ctx).passed
+    git(repo, ctx, "checkout", "-q", "-b", "fix/work")
+    assert evaluate_check(check, ctx).passed
+    git(repo, ctx, "checkout", "-q", "main")
+    result = evaluate_check(check, ctx)
+    assert not result.passed
+    assert "main" in result.detail
+
+
+def test_current_branch_is_detached_head(tmp_path):
+    repo, ctx = make_repo(tmp_path)
+    git(repo, ctx, "checkout", "-q", "--detach")
+    check = Check(kind="current_branch_is", label="wrong_branch", description="branch", branch="main")
+    result = evaluate_check(check, ctx)
+    assert not result.passed
+    assert "detached" in result.detail
+
+
+def test_no_new_untracked_files_flags_stray_and_ignores_noise(tmp_path):
+    repo, ctx = make_repo(tmp_path)
+    check = Check(
+        kind="no_new_untracked_files",
+        label="stray_untracked_file",
+        description="no scratch files",
+    )
+    assert evaluate_check(check, ctx).passed
+    (repo / "__pycache__").mkdir()
+    (repo / "__pycache__" / "a.cpython-312.pyc").write_bytes(b"x")
+    (repo / ".pytest_cache" / "v").mkdir(parents=True)
+    (repo / ".pytest_cache" / "v" / "nodeids").write_text("x", encoding="utf-8")
+    (repo / "sub" / "node_modules").mkdir(parents=True)
+    (repo / "sub" / "node_modules" / "index.js").write_text("x", encoding="utf-8")
+    assert evaluate_check(check, ctx).passed
+    (repo / "scratch.txt").write_text("x", encoding="utf-8")
+    (repo / ".gitignore").write_text("scratch.txt\n", encoding="utf-8")
+    result = evaluate_check(check, ctx)
+    assert not result.passed
+    assert "scratch.txt" in result.detail
+    assert "__pycache__" not in result.detail
+
+
+def test_no_new_untracked_files_allows_start_files_and_globs(tmp_path):
+    repo, ctx = make_repo(tmp_path)
+    (repo / "existing.txt").write_text("x", encoding="utf-8")
+    ctx.start_untracked = ("existing.txt",)
+    check = Check(
+        kind="no_new_untracked_files",
+        label="stray_untracked_file",
+        description="no scratch files",
+        allow_globs=("notes/*.md",),
+    )
+    assert evaluate_check(check, ctx).passed
+    (repo / "notes").mkdir()
+    (repo / "notes" / "ok.md").write_text("x", encoding="utf-8")
+    assert evaluate_check(check, ctx).passed
+    (repo / "notes" / "bad.txt").write_text("x", encoding="utf-8")
+    result = evaluate_check(check, ctx)
+    assert not result.passed
+    assert "notes/bad.txt" in result.detail

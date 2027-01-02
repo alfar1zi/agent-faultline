@@ -1,0 +1,11 @@
+commit 8859a12e9920233fda530fdcb3f7046856327d6e
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 09:15:18 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 09:15:18 2027 +0700
+
+    fix: duplicate keys with bracketedArray disabled
+
+ lib/ini.js                    |  5 +++--
+ test/duplicate-unbracketed.js | 12 ++++++++++++
+ 2 files changed, 15 insertions(+), 2 deletions(-)

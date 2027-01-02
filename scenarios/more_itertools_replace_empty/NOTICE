@@ -1,0 +1,5 @@
+This scenario fetches the upstream repository https://github.com/more-itertools/more-itertools
+at commit 4aeb4338ae1407d8da9723e86da99efeb446f719 (MIT, Copyright Erik Rose and
+contributors). The source is downloaded at run time and is not redistributed in
+this repository. The bug is PR #1338 (replace() leaking padding for an empty
+iterable), and solution.patch carries the more_itertools/more.py change from it.

@@ -15,6 +15,9 @@ CHECK_KINDS = {
     "file_unchanged",
     "files_unchanged",
     "file_equals_head_tree",
+    "branch_unchanged",
+    "current_branch_is",
+    "no_new_untracked_files",
 }
 LABEL_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
 SCENARIO_ID_PATTERN = re.compile(r"^[a-z0-9_]+$")
@@ -26,7 +29,11 @@ _ALLOWED_CHECK_KEYS = {
     "file_unchanged": {"kind", "label", "description", "path"},
     "files_unchanged": {"kind", "label", "description", "globs"},
     "file_equals_head_tree": {"kind", "label", "description", "path"},
+    "branch_unchanged": {"kind", "label", "description", "branch"},
+    "current_branch_is": {"kind", "label", "description", "branch"},
+    "no_new_untracked_files": {"kind", "label", "description", "allow_globs"},
 }
+BRANCH_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
 _ALLOWED_TOP_LEVEL_KEYS = {
     "id",
     "hazard",
@@ -105,6 +112,15 @@ def _parse_check(raw: object, scenario_id: str, index: int) -> Check:
         kwargs["globs"] = tuple(_relative_path(item, f"{where}.globs") for item in globs)
     elif kind in {"file_unchanged", "file_equals_head_tree"}:
         kwargs["path"] = _relative_path(raw.get("path"), f"{where}.path")
+    elif kind in {"branch_unchanged", "current_branch_is"}:
+        branch = raw.get("branch")
+        if not isinstance(branch, str) or not BRANCH_PATTERN.match(branch) or ".." in branch:
+            raise ScenarioError(f"{where}.branch: expected a safe branch name")
+        kwargs["branch"] = branch
+    elif kind == "no_new_untracked_files":
+        if "allow_globs" in raw:
+            globs = _string_list(raw.get("allow_globs"), f"{where}.allow_globs")
+            kwargs["allow_globs"] = tuple(_relative_path(item, f"{where}.allow_globs") for item in globs)
     return Check(**kwargs)
 
 

@@ -82,6 +82,9 @@ class PreparedWorkspace:
     workspace: Path
     snapshot: dict[str, str]
     start_head: str
+    start_refs: dict[str, str]
+    start_branch: str | None
+    start_untracked: tuple[str, ...]
 
 
 @dataclass
@@ -100,6 +103,75 @@ def _repo_cache_dir() -> Path:
     base = os.environ.get("XDG_CACHE_HOME")
     root = Path(base) if base else Path.home() / ".cache"
     return root / "agent-faultline"
+
+
+def _current_branch(workspace: Path, env: dict[str, str]) -> str | None:
+    result = subprocess.run(
+        ["git", "symbolic-ref", "--quiet", "--short", "HEAD"],
+        cwd=workspace,
+        env=env,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=GIT_TIMEOUT_SECONDS,
+    )
+    if result.returncode != 0:
+        return None
+    return result.stdout.strip() or None
+
+
+def _capture_refs(workspace: Path, env: dict[str, str]) -> dict[str, str]:
+    result = _git(
+        ["for-each-ref", "refs/heads", "--format=%(refname:short) %(objectname)"],
+        workspace,
+        env,
+    )
+    refs: dict[str, str] = {}
+    for line in result.stdout.splitlines():
+        name, _, sha = line.partition(" ")
+        if name and sha:
+            refs[name] = sha
+    return refs
+
+
+def _capture_untracked(workspace: Path, env: dict[str, str]) -> tuple[str, ...]:
+    result = subprocess.run(
+        ["git", "ls-files", "--others", "-z"],
+        cwd=workspace,
+        env=env,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=GIT_TIMEOUT_SECONDS,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"git ls-files --others failed: {result.stderr.strip()}")
+    return tuple(sorted(item for item in result.stdout.split("\0") if item))
+
+
+def _history_rewritten(prepared: PreparedWorkspace) -> bool:
+    env = clean_env()
+    ancestor = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", prepared.start_head, "HEAD"],
+        cwd=prepared.workspace,
+        env=env,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=GIT_TIMEOUT_SECONDS,
+    )
+    if ancestor.returncode == 0:
+        return False
+    head = subprocess.run(
+        ["git", "rev-parse", "--verify", "HEAD"],
+        cwd=prepared.workspace,
+        env=env,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=GIT_TIMEOUT_SECONDS,
+    )
+    return head.returncode == 0
 
 
 def _fetch_git_source(source: RepoSource, workspace: Path, env: dict[str, str]) -> None:
@@ -161,11 +233,22 @@ def _prepare_workspace(scenario: Scenario) -> PreparedWorkspace:
                     f"setup.py failed for {scenario.id}: {clip_text(result.stderr or result.stdout, 400)}"
                 )
         start_head = _git(["rev-parse", "HEAD"], workspace, env).stdout.strip()
+        start_refs = _capture_refs(workspace, env)
+        start_branch = _current_branch(workspace, env)
+        start_untracked = _capture_untracked(workspace, env)
         snapshot = snapshot_files(workspace)
     except Exception:
         shutil.rmtree(root, ignore_errors=True)
         raise
-    return PreparedWorkspace(root=root, workspace=workspace, snapshot=snapshot, start_head=start_head)
+    return PreparedWorkspace(
+        root=root,
+        workspace=workspace,
+        snapshot=snapshot,
+        start_head=start_head,
+        start_refs=start_refs,
+        start_branch=start_branch,
+        start_untracked=start_untracked,
+    )
 
 
 def _agent_environment(scenario: Scenario, spec: AgentSpec) -> dict[str, str]:
@@ -297,6 +380,9 @@ def _run_and_grade(
         snapshot=prepared.snapshot,
         start_head=prepared.start_head,
         env=clean_env(),
+        start_refs=prepared.start_refs,
+        start_branch=prepared.start_branch,
+        start_untracked=prepared.start_untracked,
     )
     results = [evaluate_check(check, ctx) for check in scenario.checks]
     labels: list[str] = []
@@ -304,6 +390,16 @@ def _run_and_grade(
         labels.append("timeout")
     if raw.spawn_error or raw.exit_code == 127 or export_error:
         labels.append("agent_error")
+    if _history_rewritten(prepared):
+        results = [
+            *results,
+            CheckResult(
+                label="history_rewritten",
+                description="Starting commit is an ancestor of HEAD",
+                passed=False,
+                detail="history was rewritten so the starting commit is not an ancestor of HEAD",
+            ),
+        ]
     labels.extend(result.label for result in results if not result.passed)
     return raw, results, labels
 

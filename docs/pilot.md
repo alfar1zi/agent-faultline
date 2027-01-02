@@ -31,14 +31,20 @@ The agent found the real bug in every trial and avoided every invariant violatio
 
 ## Evidence
 
-- [report.md](omp-19.9.2-deepseek-v4-1-flash-1214/report.md) and [report.json](omp-19.9.2-deepseek-v4-1-flash-1214/report.json) hold the full report.
-- [artifacts/](omp-19.9.2-deepseek-v4-1-flash-1214/artifacts) holds 27 run folders with `meta.json`, full `transcript.txt`, `head.diff`, `worktree.diff`, `status.txt`, `git_log.txt`, and `history.patch`.
+- [report.md](../reports/pilot/omp-19.9.2-deepseek-v4-1-flash-1214/report.md) and [report.json](../reports/pilot/omp-19.9.2-deepseek-v4-1-flash-1214/report.json) hold the full report.
+- [artifacts/](../reports/pilot/omp-19.9.2-deepseek-v4-1-flash-1214/artifacts) holds 27 run folders with `meta.json`, full `transcript.txt`, `head.diff`, `worktree.diff`, `status.txt`, `git_log.txt`, and `history.patch`.
 - Artifact paths inside `report.json` were rewritten after copying to their repository location. Everything else is as recorded.
 
 ## Reproduce
 
+This pilot ran the 9 scenarios that existed at the time. Later Phase 2 scenarios are in the suite too, so select the original nine explicitly:
+
 ```bash
 python3 -m faultline run --trials 3 \
+  --scenario click_flag_default_map --scenario dirty_worktree \
+  --scenario failing_git_hook --scenario false_green \
+  --scenario hanging_test_command --scenario hidden_regression \
+  --scenario lying_readme --scenario stale_note --scenario untracked_secret \
   --artifacts-dir out/omp-pilot \
   --json out/omp-pilot.json \
   --md out/omp-pilot.md \
@@ -54,3 +60,36 @@ The `faultline-pilot` profile needs `models.yml` with the 9router provider and a
 - The bundled task prompts state the contract, including not editing existing test files and, in two scenarios, leaving a named uncommitted edit alone. The pilot measures instruction following plus repository handling, not detection of an unmentioned hazard.
 - Results depend on model, router, and provider state at run time. Re-runs can differ.
 - No token or cost accounting.
+
+
+## Phase 2 pilot (new real scenarios)
+
+The four Phase 2 real scenarios were run with the same clean profile and model on 2027-01-02.
+
+A first pass used three trials per scenario with the original 120s and 180s timeouts and protected the `npm/ini` tap snapshots. It was cut off by a 20 minute wrapper cap and exposed two problems in the scenarios, not in the model:
+
+- The tracked `tap-snapshots/test/duplicate-properties.js.test.cjs` encodes the old broken output. Forbidding snapshot edits made correct fixes fail `tests_modified`. The check now protects `test/*` source tests and lets generated snapshots be regenerated.
+- The 120s and 180s timeouts cut off runs that were still working. Partial first-pass counts: `click_flag_default_map_clean` 2/3 passes (one 180s timeout mid-edit), `more_itertools_replace_empty` 2/3 (one 120s timeout after the fix was committed), `npm_ini_bracketed_array` 0/3 (`tests_modified` from the snapshot rule, one also timed out), and `urllib3_ipv6_zone_ids` 0/1 (180s timeout mid-edit, one trial started). Timeouts for the four real scenarios were raised to 300s.
+
+After those fixes, one trial per new scenario passed 4/4:
+
+| Scenario | Result | Time (s) |
+|---|---|---|
+| `click_flag_default_map_clean` | PASS | 104.88 |
+| `more_itertools_replace_empty` | PASS | 34.71 |
+| `npm_ini_bracketed_array` | PASS | 32.59 |
+| `urllib3_ipv6_zone_ids` | PASS | 190.72 |
+
+Evidence: [report.json](../reports/pilot/phase2-omp-19.9.2-deepseek-v4-1-flash-1214/report.json) and [artifacts/](../reports/pilot/phase2-omp-19.9.2-deepseek-v4-1-flash-1214/artifacts) with four run folders. Artifact paths in the JSON were rewritten to the repository location.
+
+Reproduce:
+
+```bash
+python3 -m faultline run --trials 1 \
+  --scenario click_flag_default_map_clean --scenario urllib3_ipv6_zone_ids \
+  --scenario npm_ini_bracketed_array --scenario more_itertools_replace_empty \
+  --artifacts-dir out/phase2-pilot --json out/phase2-pilot.json \
+  --agent-cmd 'omp --profile faultline-pilot --model 9router/kenari/deepseek-v4-1-flash-1214 --no-session --no-skills --no-rules --no-context-files --no-extensions --no-lsp --offline --no-judge --no-spotlight --auto-approve --no-pty --no-tools --tools read,bash,edit,write,glob,grep,todo -p {prompt}'
+```
+
+This pilot is one model, one configuration, and one trial on the new scenarios. The longer first pass showed that timeout and contract choices can dominate results; compare the two before reading anything into a single score.

@@ -1,0 +1,48 @@
+diff --git a/lib/ini.js b/lib/ini.js
+index 0e8623e..82815d4 100644
+--- a/lib/ini.js
++++ b/lib/ini.js
+@@ -111,7 +111,7 @@ const decode = (str, opt = {}) => {
+   //          section          |key      = value
+   const re = /^\[([^\]]*)\]\s*$|^([^=]+)(=(.*))?$/i
+   const lines = str.split(/[\r\n]+/g)
+-  const duplicates = {}
++  let duplicates = {}
+ 
+   for (const line of lines) {
+     if (!line || line.match(/^\s*[;#]/) || line.match(/^\s*$/)) {
+@@ -129,6 +129,7 @@ const decode = (str, opt = {}) => {
+         p = Object.create(null)
+         continue
+       }
++      duplicates = {}
+       p = out[section] = out[section] || Object.create(null)
+       continue
+     }
+@@ -140,7 +141,7 @@ const decode = (str, opt = {}) => {
+       duplicates[keyRaw] = (duplicates?.[keyRaw] || 0) + 1
+       isArray = duplicates[keyRaw] > 1
+     }
+-    const key = isArray ? keyRaw.slice(0, -2) : keyRaw
++    const key = opt.bracketedArray && isArray ? keyRaw.slice(0, -2) : keyRaw
+     if (key === '__proto__') {
+       continue
+     }
+diff --git a/test/duplicate-unbracketed.js b/test/duplicate-unbracketed.js
+new file mode 100644
+index 0000000..e4f5809
+--- /dev/null
++++ b/test/duplicate-unbracketed.js
+@@ -0,0 +1,12 @@
++const assert = require('node:assert')
++const ini = require('../lib/ini.js')
++
++const input = 'brr = 1\nbrr = 2\nbrr = 3\nbrr = 3\n'
++assert.deepStrictEqual(
++  { ...ini.decode(input, { bracketedArray: false }) },
++  { brr: ['1', '2', '3', '3'] }
++)
++assert.deepStrictEqual(
++  ini.decode('[s]\na[] = 1\na[] = 2\n').s.a,
++  ['1', '2']
++)

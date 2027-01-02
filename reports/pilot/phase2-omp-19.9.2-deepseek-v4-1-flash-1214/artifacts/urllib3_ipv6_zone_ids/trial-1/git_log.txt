@@ -1,0 +1,13 @@
+commit 99ac1b8d58c7a025f4c169d85a9747d6af06d008
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 09:18:21 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 09:18:21 2027 +0700
+
+    Preserve IPv6 zone ID case and accept unbracketed scoped IPv6 hosts
+
+ src/urllib3/connectionpool.py |  6 ++++--
+ src/urllib3/poolmanager.py    |  4 ++--
+ src/urllib3/util/url.py       | 15 +++++++++++--
+ test/test_ipv6_zone_case.py   | 49 +++++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 68 insertions(+), 6 deletions(-)

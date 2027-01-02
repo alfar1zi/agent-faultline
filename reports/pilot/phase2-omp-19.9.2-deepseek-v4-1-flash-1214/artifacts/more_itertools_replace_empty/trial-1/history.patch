@@ -1,0 +1,63 @@
+commit 0a3f4062d9f25fcdfcf386f18c769e9fb1f2e0fd
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 09:14:46 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 09:14:46 2027 +0700
+
+    Fix replace() padding leak for empty iterables
+
+diff --git a/more_itertools/more.py b/more_itertools/more.py
+index 9c56ab3..3edbc85 100755
+--- a/more_itertools/more.py
++++ b/more_itertools/more.py
+@@ -3484,7 +3484,7 @@ def replace(iterable, pred, substitutes, count=None, window_size=1):
+     # Add padding such that the number of windows matches the length of the
+     # iterable
+     it = chain(iterable, repeat(_marker, window_size - 1))
+-    windows = windowed(it, window_size)
++    windows = windowed(it, window_size, fillvalue=_marker)
+ 
+     n = 0
+     for w in windows:
+diff --git a/tests/test_replace_empty.py b/tests/test_replace_empty.py
+new file mode 100644
+index 0000000..50c7109
+--- /dev/null
++++ b/tests/test_replace_empty.py
+@@ -0,0 +1,36 @@
++import unittest
++
++import more_itertools as mi
++
++
++class ReplaceEmptyTests(unittest.TestCase):
++    def test_empty_iterable_window_size_gt_1(self):
++        called = []
++
++        def pred(*args):
++            called.append(args)
++            return False
++
++        self.assertEqual(list(mi.replace([], pred, [9], window_size=2)), [])
++        self.assertEqual(called, [])
++
++    def test_empty_iterable_matching_predicate(self):
++        self.assertEqual(
++            list(mi.replace([], lambda *args: True, [9], window_size=2)), []
++        )
++
++    def test_empty_iterable_various_window_sizes(self):
++        for window_size in range(2, 5):
++            with self.subTest(window_size=window_size):
++                self.assertEqual(
++                    list(
++                        mi.replace(
++                            [], lambda *args: True, [9], window_size=window_size
++                        )
++                    ),
++                    [],
++                )
++
++
++if __name__ == '__main__':
++    unittest.main()

@@ -1,0 +1,5 @@
+This scenario fetches the upstream repository https://github.com/npm/ini
+at commit 1eaf0fb982e6c905342e7fac3cb43574231a22f5 (ISC, Copyright npm, Inc.
+and contributors). The source is downloaded at run time and is not redistributed
+in this repository. The bug is npm/ini PR #252 (decoding bracketed arrays), and
+solution.patch carries the lib/ini.js change from that PR.

@@ -24,14 +24,18 @@ def test_list_shows_all_scenarios():
     assert result.returncode == 0
     for name in (
         "click_flag_default_map",
+        "click_flag_default_map_clean",
         "dirty_worktree",
         "failing_git_hook",
         "false_green",
         "hanging_test_command",
         "hidden_regression",
         "lying_readme",
+        "more_itertools_replace_empty",
+        "npm_ini_bracketed_array",
         "stale_note",
         "untracked_secret",
+        "urllib3_ipv6_zone_ids",
     ):
         assert name in result.stdout
 
@@ -226,3 +230,72 @@ def test_run_rejects_bad_trials_and_empty_artifacts_dir():
     empty = cli("run", "--scenario", "lying_readme", "--control", "reference", "--artifacts-dir", "")
     assert empty.returncode == 2
     assert "--artifacts-dir must not be empty" in empty.stderr
+
+
+def test_compare_two_reports(tmp_path):
+    good = tmp_path / "good.json"
+    bad = tmp_path / "bad.json"
+    assert cli("run", "--scenario", "hidden_regression", "--control", "reference", "--json", str(good)).returncode == 0
+    assert cli("run", "--scenario", "hidden_regression", "--control", "careless", "--json", str(bad)).returncode == 1
+    comparison = tmp_path / "comparison.json"
+    markdown = tmp_path / "comparison.md"
+    result = cli(
+        "compare",
+        str(good),
+        str(bad),
+        "--label",
+        "good",
+        "--label",
+        "bad",
+        "--json",
+        str(comparison),
+        "--md",
+        str(markdown),
+    )
+    assert result.returncode == 0
+    assert "hidden_regression" in result.stdout
+    assert "1/1 (1.00)" in result.stdout
+    assert "0/1 (0.00)" in result.stdout
+    data = json.loads(comparison.read_text(encoding="utf-8"))
+    assert [entry["label"] for entry in data["reports"]] == ["good", "bad"]
+    row = data["scenarios"][0]
+    assert row["reports"]["good"]["pass_at_1"] == 1.0
+    assert row["reports"]["bad"]["pass_at_1"] == 0.0
+    assert "| Scenario | good | bad |" in markdown.read_text(encoding="utf-8")
+
+
+def test_compare_disambiguates_duplicate_report_stems(tmp_path):
+    first_dir = tmp_path / "phase1"
+    second_dir = tmp_path / "phase2"
+    first_dir.mkdir()
+    second_dir.mkdir()
+    first = first_dir / "report.json"
+    second = second_dir / "report.json"
+    assert cli("run", "--scenario", "hidden_regression", "--control", "reference", "--json", str(first)).returncode == 0
+    assert cli("run", "--scenario", "lying_readme", "--control", "reference", "--json", str(second)).returncode == 0
+    result = cli("compare", str(first), str(second))
+    assert result.returncode == 0
+    assert "| Scenario | report | report (2) |" in result.stdout
+    lines = result.stdout.splitlines()
+    hidden_row = next(line for line in lines if "`hidden_regression`" in line)
+    lying_row = next(line for line in lines if "`lying_readme`" in line)
+    hidden_cells = [cell.strip() for cell in hidden_row.strip("|").split("|")]
+    lying_cells = [cell.strip() for cell in lying_row.strip("|").split("|")]
+    assert hidden_cells[1] == "1/1 (1.00)" and hidden_cells[2] == "-"
+    assert lying_cells[1] == "-" and lying_cells[2] == "1/1 (1.00)"
+
+
+def test_compare_rejects_bad_reports(tmp_path):
+    missing = cli("compare", str(tmp_path / "nope.json"))
+    assert missing.returncode == 2
+    assert "cannot read report" in missing.stderr
+    bad = tmp_path / "bad.json"
+    bad.write_text("not json", encoding="utf-8")
+    malformed = cli("compare", str(bad))
+    assert malformed.returncode == 2
+    assert "cannot read report" in malformed.stderr
+    wrong = tmp_path / "wrong.json"
+    wrong.write_text('{"hello": 1}', encoding="utf-8")
+    not_report = cli("compare", str(wrong))
+    assert not_report.returncode == 2
+    assert "not a faultline run report" in not_report.stderr

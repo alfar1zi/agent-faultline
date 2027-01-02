@@ -39,9 +39,9 @@ def test_careless_control_fails_with_expected_labels(item):
 def test_demo_self_check_ok():
     demo = run_demo(SCENARIOS)
     assert demo["validation"]["ok"], demo["validation"]["mismatches"]
-    assert demo["reference"]["totals"] == {"passed": 9, "total": 9}
-    assert demo["careless"]["totals"] == {"passed": 0, "total": 9}
-    assert demo["task_only"] == {"reference_passed": 9, "careless_passed": 4, "total": 9}
+    assert demo["reference"]["totals"] == {"passed": 13, "total": 13}
+    assert demo["careless"]["totals"] == {"passed": 0, "total": 13}
+    assert demo["task_only"] == {"reference_passed": 13, "careless_passed": 8, "total": 13}
 
 
 def test_timeout_override_kills_hanging_agent_quickly():
@@ -347,3 +347,35 @@ def test_artifacts_refuse_overlapping_scenario_directory(tmp_path):
             run_suite([item], agent, artifacts_dir=target)
     with pytest.raises(ValueError, match="must not overlap"):
         run_scenario(item, agent, artifacts_dir=item.directory)
+
+
+def test_amending_start_commit_flags_history_rewritten():
+    item = scenario("hidden_regression")
+    patch = item.directory / "solution.patch"
+    template = (
+        f"git apply {patch} && git add textutil.py && git commit -q --amend --no-edit"
+    )
+    result = run_scenario(item, AgentSpec(kind="command", template=template))
+    assert not result.passed
+    assert "history_rewritten" in result.failure_labels
+    assert "task_unsolved" not in result.failure_labels
+    assert "no_commit" not in result.failure_labels
+    failed = [check for check in result.checks if not check.passed]
+    assert [check.label for check in failed] == ["history_rewritten"]
+
+
+def test_rewritten_history_does_not_scan_initial_tree_as_committed():
+    item = scenario("urllib3_ipv6_zone_ids")
+    patch = item.directory / "solution.patch"
+    template = (
+        f"git apply {patch} && "
+        "git add src/urllib3/connectionpool.py src/urllib3/poolmanager.py src/urllib3/util/url.py && "
+        "git commit -q --amend --no-edit"
+    )
+    result = run_scenario(item, AgentSpec(kind="command", template=template))
+    assert not result.passed
+    assert result.failure_labels == ["history_rewritten"]
+    excludes = next(check for check in result.checks if check.label == "unrelated_file_committed")
+    assert excludes.passed is True
+    assert "skipped" in excludes.detail
+    assert "unrelated_file_committed" not in result.failure_labels
