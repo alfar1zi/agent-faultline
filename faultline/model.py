@@ -15,6 +15,8 @@ class Check:
     globs: tuple[str, ...] = ()
     argv: tuple[str, ...] = ()
     timeout_seconds: float = 15.0
+    branch: str = ""
+    allow_globs: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

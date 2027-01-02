@@ -1,0 +1,5 @@
+This scenario fetches the upstream repository https://github.com/urllib3/urllib3
+at commit 48113e7a5fa3b98a61467afa6bcbb0f9b7ca7207 (MIT, Copyright Andrey Petrov
+and contributors). The source is downloaded at run time and is not redistributed
+in this repository. The bug is urllib3 PR #5260 (scoped IPv6 zone identifiers),
+and solution.patch carries the src/urllib3 changes from that PR.

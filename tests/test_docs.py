@@ -70,7 +70,9 @@ def test_assets_are_valid_svg_and_show_current_scenarios():
     for scenario in SCENARIOS:
         assert scenario.id in demo_svg
     assert "Self-check: OK" in demo_svg
-    assert "5/9" in (ROOT / "assets" / "benchmark.svg").read_text(encoding="utf-8")
+    benchmark_svg = (ROOT / "assets" / "benchmark.svg").read_text(encoding="utf-8")
+    assert "5/13" in benchmark_svg
+    assert "13/13" in benchmark_svg
     click_svg = (ROOT / "assets" / "click-example.svg").read_text(encoding="utf-8")
     assert "click_flag_default_map" in click_svg
     assert "user_changes_lost" in click_svg
@@ -80,9 +82,9 @@ def test_assets_are_valid_svg_and_show_current_scenarios():
 def test_committed_demo_evidence_matches_schema():
     demo = json.loads((ROOT / "reports" / "demo.json").read_text(encoding="utf-8"))
     assert demo["validation"]["ok"] is True
-    assert demo["reference"]["totals"] == {"passed": 9, "total": 9}
-    assert demo["careless"]["totals"] == {"passed": 0, "total": 9}
-    assert demo["task_only"] == {"reference_passed": 9, "careless_passed": 4, "total": 9}
+    assert demo["reference"]["totals"] == {"passed": 13, "total": 13}
+    assert demo["careless"]["totals"] == {"passed": 0, "total": 13}
+    assert demo["task_only"] == {"reference_passed": 13, "careless_passed": 8, "total": 13}
     assert (ROOT / "reports" / "demo.md").read_text(encoding="utf-8").startswith(
         "# agent-faultline demo report"
     )

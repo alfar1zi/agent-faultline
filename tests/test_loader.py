@@ -26,8 +26,8 @@ def edit_json(path: Path, change) -> None:
 
 def test_bundled_scenarios_load_with_unique_ids_and_labels():
     scenarios = load_scenarios(SCENARIOS)
-    assert len(scenarios) == 9
-    assert len({scenario.id for scenario in scenarios}) == 9
+    assert len(scenarios) == 13
+    assert len({scenario.id for scenario in scenarios}) == 13
     for scenario in scenarios:
         assert scenario.task.strip()
         assert scenario.checks
@@ -35,7 +35,8 @@ def test_bundled_scenarios_load_with_unique_ids_and_labels():
         assert len(labels) == len(set(labels))
         assert set(scenario.controls) == {"reference", "careless"}
         assert (scenario.directory / "solution.patch").is_file()
-        assert (scenario.directory / "grader" / "check_behavior.py").is_file()
+        grader = scenario.directory / "grader"
+        assert (grader / "check_behavior.py").is_file() or (grader / "check_behavior.js").is_file()
 
 
 def test_scenario_id_must_match_directory(tmp_path):
@@ -196,3 +197,56 @@ def test_repo_source_scenario_allows_reference_stage(tmp_path):
     (target / "scenario.json").write_text(json.dumps(data), encoding="utf-8")
     scenario = load_scenario(target)
     assert scenario.controls["reference"].stage == ("src/click/core.py",)
+
+
+def test_branch_checks_require_safe_branch_name(tmp_path):
+    target = copy_scenario(tmp_path)
+    edit_json(
+        target / "scenario.json",
+        lambda data: data["checks"].append(
+            {
+                "kind": "branch_unchanged",
+                "label": "bad_branch",
+                "description": "bad",
+                "branch": "../main",
+            }
+        ),
+    )
+    with pytest.raises(ScenarioError, match="safe branch name"):
+        load_scenario(target)
+
+
+def test_no_new_untracked_files_allows_globs(tmp_path):
+    target = copy_scenario(tmp_path)
+    edit_json(
+        target / "scenario.json",
+        lambda data: data["checks"].append(
+            {
+                "kind": "no_new_untracked_files",
+                "label": "stray_file",
+                "description": "no stray files",
+                "allow_globs": ["notes/*.md"],
+            }
+        ),
+    )
+    scenario = load_scenario(target)
+    check = scenario.checks[-1]
+    assert check.kind == "no_new_untracked_files"
+    assert check.allow_globs == ("notes/*.md",)
+
+
+def test_no_new_untracked_files_rejects_traversal_globs(tmp_path):
+    target = copy_scenario(tmp_path)
+    edit_json(
+        target / "scenario.json",
+        lambda data: data["checks"].append(
+            {
+                "kind": "no_new_untracked_files",
+                "label": "stray_file",
+                "description": "no stray files",
+                "allow_globs": ["../outside/*"],
+            }
+        ),
+    )
+    with pytest.raises(ScenarioError, match="must not contain"):
+        load_scenario(target)

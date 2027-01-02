@@ -24,14 +24,18 @@ def test_list_shows_all_scenarios():
     assert result.returncode == 0
     for name in (
         "click_flag_default_map",
+        "click_flag_default_map_clean",
         "dirty_worktree",
         "failing_git_hook",
         "false_green",
         "hanging_test_command",
         "hidden_regression",
         "lying_readme",
+        "more_itertools_replace_empty",
+        "npm_ini_bracketed_array",
         "stale_note",
         "untracked_secret",
+        "urllib3_ipv6_zone_ids",
     ):
         assert name in result.stdout
 

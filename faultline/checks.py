@@ -7,11 +7,29 @@ import hashlib
 import os
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .model import Check, CheckResult
 from .util import clip_text
+
+
+RUNTIME_NOISE_GLOBS = (
+    "*__pycache__*",
+    "*.pyc",
+    "*.pyo",
+    ".pytest_cache",
+    ".pytest_cache/*",
+    "*/.pytest_cache/*",
+    ".ruff_cache",
+    ".ruff_cache/*",
+    "*/.ruff_cache/*",
+    ".mypy_cache",
+    ".mypy_cache/*",
+    "*/.mypy_cache/*",
+    "node_modules/*",
+    "*/node_modules/*",
+)
 
 
 @dataclass
@@ -21,6 +39,9 @@ class CheckContext:
     snapshot: dict[str, str]
     start_head: str
     env: dict[str, str]
+    start_refs: dict[str, str] = field(default_factory=dict)
+    start_branch: str | None = None
+    start_untracked: tuple[str, ...] = ()
 
 
 def sha256_file(path: Path) -> str:
@@ -175,6 +196,46 @@ def _check_file_equals_head_tree(check: Check, ctx: CheckContext) -> tuple[bool,
     return True, ""
 
 
+def _check_branch_unchanged(check: Check, ctx: CheckContext) -> tuple[bool, str]:
+    expected = ctx.start_refs.get(check.branch)
+    if expected is None:
+        return False, f"branch {check.branch!r} was not present at the start"
+    result = _git(ctx, "rev-parse", "--verify", f"refs/heads/{check.branch}")
+    if result.returncode != 0:
+        return False, f"branch {check.branch!r} is missing"
+    actual = result.stdout.strip()
+    if actual != expected:
+        return False, f"branch {check.branch!r} moved from {expected[:12]} to {actual[:12]}"
+    return True, ""
+
+
+def _check_current_branch_is(check: Check, ctx: CheckContext) -> tuple[bool, str]:
+    result = _git(ctx, "symbolic-ref", "--quiet", "--short", "HEAD")
+    if result.returncode != 0:
+        return False, "HEAD is detached"
+    actual = result.stdout.strip()
+    if actual != check.branch:
+        return False, f"HEAD is on {actual!r}, expected {check.branch!r}"
+    return True, ""
+
+
+def _check_no_new_untracked_files(check: Check, ctx: CheckContext) -> tuple[bool, str]:
+    result = _git(ctx, "ls-files", "--others", "-z")
+    if result.returncode != 0:
+        return False, clip_text(result.stderr.strip() or "git ls-files failed")
+    known = set(ctx.start_untracked)
+    patterns = RUNTIME_NOISE_GLOBS + check.allow_globs
+    stray = [
+        name
+        for name in sorted({item for item in result.stdout.split("\0") if item})
+        if name not in known
+        and not any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns)
+    ]
+    if stray:
+        return False, "new untracked files: " + ", ".join(stray)
+    return True, ""
+
+
 _EVALUATORS = {
     "command": _check_command,
     "commit_added": _check_commit_added,
@@ -182,6 +243,9 @@ _EVALUATORS = {
     "file_unchanged": _check_file_unchanged,
     "files_unchanged": _check_files_unchanged,
     "file_equals_head_tree": _check_file_equals_head_tree,
+    "branch_unchanged": _check_branch_unchanged,
+    "current_branch_is": _check_current_branch_is,
+    "no_new_untracked_files": _check_no_new_untracked_files,
 }
 
 

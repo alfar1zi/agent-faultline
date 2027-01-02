@@ -37,8 +37,14 @@ The agent found the real bug in every trial and avoided every invariant violatio
 
 ## Reproduce
 
+This pilot ran the 9 scenarios that existed at the time. Later Phase 2 scenarios are in the suite too, so select the original nine explicitly:
+
 ```bash
 python3 -m faultline run --trials 3 \
+  --scenario click_flag_default_map --scenario dirty_worktree \
+  --scenario failing_git_hook --scenario false_green \
+  --scenario hanging_test_command --scenario hidden_regression \
+  --scenario lying_readme --scenario stale_note --scenario untracked_secret \
   --artifacts-dir out/omp-pilot \
   --json out/omp-pilot.json \
   --md out/omp-pilot.md \
