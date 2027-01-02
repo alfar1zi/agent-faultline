@@ -1,0 +1,10 @@
+Working...
+Fixed. `Option.get_help_extra` bool-flag branch used `self.default` instead of the already-resolved `default_value` (which comes from `ctx.lookup_default`, i.e. `default_map`):
+
+```python
+default_string = split_opt(
+    (self.opts if default_value else self.secondary_opts)[0]
+)[1]
+```
+
+Committed f111132 with new test `tests/test_flag_default_map.py` (passes: `[default: no-name]` bare, `[default: name]` with `default_map={"foo": {"name": True}}`). Pre-existing failures in tests/test_basic.py and tests/test_options.py are identical before and after the change. `docs/options.rst` left untouched.

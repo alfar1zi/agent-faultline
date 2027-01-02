@@ -1,0 +1,10 @@
+commit 5c61831a539aecfe8262a78ef88bbb5b7abed0f6
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 14:06:42 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 14:06:42 2027 +0700
+
+    Fix parse_kv to strip matching outer quotes from values
+
+ parser.py | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)

@@ -1,0 +1,4 @@
+Working...
+Fixed `parse_kv()` in parser.py to strip matching leading/trailing quotes (single or double). All 3 tests in `tests/test_parser.py` pass.
+
+Committed only parser.py as d470704. Pre-staged app.py changes (MM) and other unrelated work left untouched.

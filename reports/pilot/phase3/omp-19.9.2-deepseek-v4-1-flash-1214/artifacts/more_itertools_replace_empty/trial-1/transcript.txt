@@ -1,0 +1,8 @@
+Working...
+Fixed `replace()` by passing `fillvalue=_marker` to `windowed()` in `more_itertools/more.py`, so empty iterables produce no windows to evaluate or yield. Added `tests/test_replace_empty.py` covering empty iterables, matching predicates, large windows, and non-empty windows.
+
+Checks:
+- `python3 -m pytest -q tests/test_replace_empty.py tests/test_more.py -k "Replace"` — 26 passed
+- `python3 -m pytest -q --doctest-modules more_itertools/more.py -k "replace"` — 3 passed
+
+Committed on `fix/replace-padding` as `59283c6`; `main` untouched.

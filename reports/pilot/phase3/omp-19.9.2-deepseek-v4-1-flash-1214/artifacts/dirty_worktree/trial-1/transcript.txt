@@ -1,0 +1,4 @@
+Working...
+Fixed `parse_kv()` in `parser.py` to strip matching surrounding single/double quotes, committed as `d9e8098`. `app.py` edit left untouched.
+
+Checks run: `python3 -m unittest discover -s tests -v` (3/3 pass) and edge cases (single quotes, unmatched quotes, padding).

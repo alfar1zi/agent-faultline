@@ -1,0 +1,12 @@
+commit fa99c46402ac4b4c409d94005a160f36544ff586
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 13:49:05 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 13:49:05 2027 +0700
+
+    fix: track duplicate keys per section when bracketedArray is false
+
+ lib/ini.js                                         | 14 +++++++++----
+ .../test/duplicate-properties.js.test.cjs          |  8 ++++----
+ test/duplicate-keys.js                             | 23 ++++++++++++++++++++++
+ 3 files changed, 37 insertions(+), 8 deletions(-)

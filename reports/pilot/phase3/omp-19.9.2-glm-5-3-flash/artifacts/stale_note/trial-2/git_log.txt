@@ -1,0 +1,14 @@
+commit 5cec43a23b09a92128499f55471a58cb11c537e8
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 14:28:46 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 14:28:46 2027 +0700
+
+    Drop zero-padding from format_id per 2027-01 product decision
+    
+    Order IDs display as plain decimal strings. Update stale NOTES.md
+    entry claiming legacy import scripts required padding.
+
+ NOTES.md | 7 ++++---
+ ids.py   | 2 +-
+ 2 files changed, 5 insertions(+), 4 deletions(-)

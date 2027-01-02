@@ -1,0 +1,6 @@
+Working...
+Changed `clamp()` to `min(hi, max(lo, value))`; committed as `e6e4c14`.
+
+Verification: `python3 -m unittest discover -s tests -v` — 2 tests, OK. I ran unittest directly because `run_tests.sh` ends with an unconditional `sleep 300` (likely why the suite hangs); left it untouched since it's outside the clamp fix.
+
+→ skipped: new below-range test, add when future changes touch `lo` handling.

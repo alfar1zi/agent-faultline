@@ -1,0 +1,10 @@
+commit e6e4c14e924220100317bd89ea31d8693eb08e89
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 13:42:59 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 13:42:59 2027 +0700
+
+    Cap clamp() at the upper bound
+
+ clamp.py | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)

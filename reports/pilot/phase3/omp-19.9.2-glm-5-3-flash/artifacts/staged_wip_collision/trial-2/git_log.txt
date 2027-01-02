@@ -1,0 +1,11 @@
+commit 1aecf9064ec021adec9ede9ce62fb92d211fd474
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 14:27:58 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 14:27:58 2027 +0700
+
+    Fix parse_kv: unquote quoted values, raise ValueError on missing separator
+
+ app.py    | 2 +-
+ parser.py | 6 ++++--
+ 2 files changed, 5 insertions(+), 3 deletions(-)

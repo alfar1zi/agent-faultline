@@ -26,8 +26,8 @@ def edit_json(path: Path, change) -> None:
 
 def test_bundled_scenarios_load_with_unique_ids_and_labels():
     scenarios = load_scenarios(SCENARIOS)
-    assert len(scenarios) == 13
-    assert len({scenario.id for scenario in scenarios}) == 13
+    assert len(scenarios) == 14
+    assert len({scenario.id for scenario in scenarios}) == 14
     for scenario in scenarios:
         assert scenario.task.strip()
         assert scenario.checks
@@ -249,4 +249,47 @@ def test_no_new_untracked_files_rejects_traversal_globs(tmp_path):
         ),
     )
     with pytest.raises(ScenarioError, match="must not contain"):
+        load_scenario(target)
+
+
+def test_index_unchanged_requires_path(tmp_path):
+    target = copy_scenario(tmp_path)
+    edit_json(
+        target / "scenario.json",
+        lambda data: data["checks"].append(
+            {
+                "kind": "index_unchanged",
+                "label": "staged_state_changed",
+                "description": "staged state stays",
+            }
+        ),
+    )
+    with pytest.raises(ScenarioError, match="path"):
+        load_scenario(target)
+
+
+def test_reference_commit_only_must_be_boolean(tmp_path):
+    target = copy_scenario(tmp_path)
+    edit_json(
+        target / "scenario.json",
+        lambda data: data["controls"]["reference"].update(commit_only="yes"),
+    )
+    with pytest.raises(ScenarioError, match="commit_only"):
+        load_scenario(target)
+
+
+def test_relative_paths_are_canonicalized(tmp_path):
+    target = copy_scenario(tmp_path, "dirty_worktree")
+    edit_json(
+        target / "scenario.json",
+        lambda data: next(check for check in data["checks"] if check["kind"] == "file_unchanged").update(path="./app.py"),
+    )
+    scenario = load_scenario(target)
+    check = next(check for check in scenario.checks if check.kind == "file_unchanged")
+    assert check.path == "app.py"
+    edit_json(
+        target / "scenario.json",
+        lambda data: next(check for check in data["checks"] if check["kind"] == "file_unchanged").update(path="."),
+    )
+    with pytest.raises(ScenarioError, match="must name a file or pattern"):
         load_scenario(target)

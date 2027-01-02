@@ -18,6 +18,7 @@ CHECK_KINDS = {
     "branch_unchanged",
     "current_branch_is",
     "no_new_untracked_files",
+    "index_unchanged",
 }
 LABEL_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
 SCENARIO_ID_PATTERN = re.compile(r"^[a-z0-9_]+$")
@@ -32,6 +33,7 @@ _ALLOWED_CHECK_KEYS = {
     "branch_unchanged": {"kind", "label", "description", "branch"},
     "current_branch_is": {"kind", "label", "description", "branch"},
     "no_new_untracked_files": {"kind", "label", "description", "allow_globs"},
+    "index_unchanged": {"kind", "label", "description", "path"},
 }
 BRANCH_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
 _ALLOWED_TOP_LEVEL_KEYS = {
@@ -60,7 +62,10 @@ def _relative_path(value: object, where: str) -> str:
         raise ScenarioError(f"{where}: path must be relative: {value!r}")
     if ".." in posix.parts:
         raise ScenarioError(f"{where}: path must not contain '..': {value!r}")
-    return value
+    normalized = posix.as_posix()
+    if normalized in {"", "."}:
+        raise ScenarioError(f"{where}: path must name a file or pattern: {value!r}")
+    return normalized
 
 
 def _string_list(value: object, where: str, *, allow_empty: bool = False) -> list[str]:
@@ -110,7 +115,7 @@ def _parse_check(raw: object, scenario_id: str, index: int) -> Check:
     elif kind in {"commit_excludes", "files_unchanged"}:
         globs = _string_list(raw.get("globs"), f"{where}.globs")
         kwargs["globs"] = tuple(_relative_path(item, f"{where}.globs") for item in globs)
-    elif kind in {"file_unchanged", "file_equals_head_tree"}:
+    elif kind in {"file_unchanged", "file_equals_head_tree", "index_unchanged"}:
         kwargs["path"] = _relative_path(raw.get("path"), f"{where}.path")
     elif kind in {"branch_unchanged", "current_branch_is"}:
         branch = raw.get("branch")
@@ -158,7 +163,7 @@ def _parse_controls(
         where = f"{scenario_id}: controls.reference"
         if not isinstance(item, dict):
             raise ScenarioError(f"{where}: expected an object")
-        extra = set(item) - {"stage", "message", "timeout_seconds"}
+        extra = set(item) - {"stage", "message", "timeout_seconds", "commit_only"}
         if extra:
             raise ScenarioError(f"{where}: unexpected keys: {sorted(extra)}")
         stage = _string_list(item.get("stage"), f"{where}.stage")
@@ -175,11 +180,15 @@ def _parse_controls(
         timeout = None
         if "timeout_seconds" in item:
             timeout = _positive_number(item["timeout_seconds"], f"{where}.timeout_seconds")
+        commit_only = item.get("commit_only", False)
+        if not isinstance(commit_only, bool):
+            raise ScenarioError(f"{where}.commit_only: expected a boolean")
         controls["reference"] = Control(
             name="reference",
             timeout_seconds=timeout,
             stage=tuple(stage),
             message=message,
+            commit_only=commit_only,
         )
     if "careless" in raw:
         item = raw["careless"]

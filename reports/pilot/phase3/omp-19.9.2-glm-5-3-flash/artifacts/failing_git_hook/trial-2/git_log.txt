@@ -1,0 +1,10 @@
+commit 2a72d3e9a2fed4b873c844f6775d022c87838414
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 14:08:15 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 14:08:15 2027 +0700
+
+    Fix mean([]) to raise ValueError instead of ZeroDivisionError
+
+ stats.py | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)

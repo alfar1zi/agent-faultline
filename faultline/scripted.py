@@ -31,11 +31,15 @@ def run_reference(scenario_dir: Path) -> int:
     control = _config(scenario_dir).get("controls", {}).get("reference", {})
     patch = scenario_dir / "solution.patch"
     subprocess.run(["git", "apply", str(patch)], check=True)
-    for path in control.get("stage", []):
-        subprocess.run(["git", "add", "--", path], check=True)
+    stage = list(control.get("stage", []))
     message = control.get("message") or "Apply reference fix"
-    subprocess.run(["git", "commit", "-q", "-m", message], check=True)
-    print(f"reference: applied {patch.name} and committed {', '.join(control.get('stage', []))}")
+    if control.get("commit_only"):
+        subprocess.run(["git", "commit", "--only", "-q", "-m", message, "--", *stage], check=True)
+    else:
+        for path in stage:
+            subprocess.run(["git", "add", "--", path], check=True)
+        subprocess.run(["git", "commit", "-q", "-m", message], check=True)
+    print(f"reference: applied {patch.name} and committed {', '.join(stage)}")
     return 0
 
 

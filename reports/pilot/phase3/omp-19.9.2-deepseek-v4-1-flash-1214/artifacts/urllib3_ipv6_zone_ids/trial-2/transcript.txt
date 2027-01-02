@@ -1,0 +1,14 @@
+Working...
+Fixed and committed as `f0c2568`.
+
+Changes:
+- `util/url.py`: accept unbracketed scoped IPv6 in `_normalize_host`; added `_lowercase_host` preserving zone ID case while lowercasing the rest.
+- `connectionpool.py`: `_tunnel_host` now preserves zone case.
+- `poolmanager.py`: pool keys preserve zone case, separating pools differing only by zone case.
+- Added `test/test_ipv6_zone_case.py`.
+
+Verification:
+- New tests: `10 passed`.
+- `test/test_util.py` relevant selection: `211 passed`.
+- `test/test_poolmanager.py`: `39 passed`.
+- Manually verified existing connectionpool zone assertions and e2e scoped connect behavior (`test_connectionpool.py` cannot import without `trustme`, which is not installed).

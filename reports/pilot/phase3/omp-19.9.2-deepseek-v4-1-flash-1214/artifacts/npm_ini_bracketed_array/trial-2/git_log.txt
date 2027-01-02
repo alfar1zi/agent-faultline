@@ -1,0 +1,11 @@
+commit 40fa2db3af545be7a2f652f63b2205b1dbb188e9
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 13:49:56 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 13:49:56 2027 +0700
+
+    fix: don't strip key chars for duplicate keys when bracketedArray is false
+
+ lib/ini.js                                          | 2 +-
+ tap-snapshots/test/duplicate-properties.js.test.cjs | 8 ++++----
+ 2 files changed, 5 insertions(+), 5 deletions(-)

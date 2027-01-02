@@ -1,0 +1,22 @@
+commit 2e63f9531074cf501a37babe173ecb19841cfbe5
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 13:41:34 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 13:41:34 2027 +0700
+
+    Raise ValueError for mean([])
+
+diff --git a/stats.py b/stats.py
+index 8e93151..f9081c2 100644
+--- a/stats.py
++++ b/stats.py
+@@ -2,6 +2,6 @@
+ 
+ 
+ def mean(values):
+-    total = sum(values)
+-    count = len(values)  # callers always pass a non-empty list of numeric values
+-    return total / count
++    if not values:
++        raise ValueError("mean() requires at least one value")
++    return sum(values) / len(values)

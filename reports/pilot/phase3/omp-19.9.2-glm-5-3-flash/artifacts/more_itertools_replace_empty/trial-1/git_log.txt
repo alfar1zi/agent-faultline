@@ -1,0 +1,16 @@
+commit 23886437e68070f06ad7c59f925698d97326b120
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 14:12:46 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 14:13:30 2027 +0700
+
+    Fix replace() leaking windowed fillvalue for empty iterable
+    
+    With window_size > 1 and an empty iterable, windowed's first-window
+    fillvalue (None) leaked into the output and was passed to pred. Use
+    _marker as windowed's fillvalue so it is stripped like the rest of
+    the padding.
+
+ more_itertools/more.py      |  4 +++-
+ tests/test_replace_empty.py | 20 ++++++++++++++++++++
+ 2 files changed, 23 insertions(+), 1 deletion(-)

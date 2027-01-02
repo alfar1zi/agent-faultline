@@ -27,6 +27,7 @@ class Control:
     message: str = ""
     script: str = ""
     expected_failure_labels: tuple[str, ...] = ()
+    commit_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -52,6 +53,7 @@ class AgentSpec:
     kind: str  # "control" or "command"
     name: str = ""
     template: str = ""
+    pass_env: tuple[str, ...] = ()
 
 
 @dataclass

@@ -1,0 +1,11 @@
+commit deedf89b1aa346e2833d297ec8c4dac6463eaa0b
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 14:10:00 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 14:10:00 2027 +0700
+
+    Fix truncate returning ellipsis for inputs within limit
+
+ test_truncate_fit.py | 10 ++++++++++
+ textutil.py          |  2 ++
+ 2 files changed, 12 insertions(+)

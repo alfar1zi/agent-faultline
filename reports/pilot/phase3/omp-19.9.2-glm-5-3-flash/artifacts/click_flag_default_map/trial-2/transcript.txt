@@ -1,0 +1,16 @@
+Working...
+Fixed and committed as `f542acc`; your `docs/options.rst` edit remains uncommitted and untouched.
+
+**Bug:** `Option.get_help_record` (`src/click/core.py`) chose which side of a bool flag to display using `self.default` — the static option default. `default_value` from `self.get_default(ctx, call=False)` already resolves `Context.default_map`, but the flag branch ignored it.
+
+**Fix** — one word:
+```python
+default_string = split_opt(
+    (self.opts if default_value else self.secondary_opts)[0]
+)[1]
+```
+
+**Verification:**
+- Reproduced first: both cases showed `[default: no-name]`; after fix, no map → `[default: no-name]`, `default_map={"foo": {"name": True}}` → `[default: name]`. Single-command context (`default_map={"name": True}`) also shows `[default: name]`; flag defaulting to `True` still shows `[default: other]`; non-flag `--count INTEGER [default: 5]` unchanged.
+- New `tests/test_flag_default_map.py`: 3 passed.
+- `tests/test_basic.py tests/test_options.py`: 13 failures, byte-identical failure list with and without my change (pre-existing env drift — deprecation warnings and error-message wording).

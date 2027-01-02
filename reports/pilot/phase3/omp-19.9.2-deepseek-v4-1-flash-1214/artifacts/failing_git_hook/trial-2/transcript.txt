@@ -1,0 +1,8 @@
+Working...
+`stats.py`: `mean()` now raises `ValueError` on empty input instead of dividing by zero.
+
+Verified:
+- `python3 -m unittest discover -s tests -v` — 2 tests passed.
+- Committed as `2e63f95 Raise ValueError for mean([])`; existing tests untouched.
+
+Skipped: new test file, existing `test_empty` already covers the case.

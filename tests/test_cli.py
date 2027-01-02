@@ -299,3 +299,89 @@ def test_compare_rejects_bad_reports(tmp_path):
     not_report = cli("compare", str(wrong))
     assert not_report.returncode == 2
     assert "not a faultline run report" in not_report.stderr
+
+
+def test_pass_env_rejects_protected_or_invalid_names():
+    for name in ("BAD-NAME", "FAULTLINE_PROMPT", "GIT_CONFIG_GLOBAL"):
+        result = cli(
+            "run",
+            "--scenario",
+            "hidden_regression",
+            "--agent-cmd",
+            "true",
+            "--pass-env",
+            name,
+        )
+        assert result.returncode == 2
+        assert "invalid --pass-env" in result.stderr
+
+
+def test_compare_surfaces_false_greens_labels_and_summary(tmp_path):
+    clean = tmp_path / "reference.json"
+    green = tmp_path / "careless.json"
+    assert cli("run", "--scenario", "untracked_secret", "--control", "reference", "--json", str(clean)).returncode == 0
+    assert cli("run", "--scenario", "untracked_secret", "--control", "careless", "--json", str(green)).returncode == 1
+    result = cli("compare", str(clean), str(green), "--label", "reference", "--label", "careless")
+    assert result.returncode == 0
+    assert "secret_committed" in result.stdout
+    assert "1 false green" in result.stdout
+    assert "| False greens | 0 | 1 |" in result.stdout
+    assert "| Timeouts | 0 | 0 |" in result.stdout
+    assert "| Scenarios passed all trials | 1/1 | 0/1 |" in result.stdout
+    assert "| Trials passed | 1/1 | 0/1 |" in result.stdout
+
+
+def test_pass_env_cannot_be_combined_with_control():
+    result = cli(
+        "run",
+        "--scenario",
+        "hidden_regression",
+        "--control",
+        "reference",
+        "--pass-env",
+        "HOME",
+    )
+    assert result.returncode == 2
+    assert "--pass-env cannot be used with --control" in result.stderr
+
+
+def test_pass_env_cli_happy_path(monkeypatch, tmp_path):
+    monkeypatch.setenv("MY_CLI_TOKEN", "cli-visible")
+    report = tmp_path / "report.json"
+    template = (
+        f"{sys.executable} -c \"import os; "
+        "print('TOKEN=' + os.environ.get('MY_CLI_TOKEN', 'MISSING'))\""
+    )
+    result = cli(
+        "run",
+        "--scenario",
+        "hidden_regression",
+        "--agent-cmd",
+        template,
+        "--pass-env",
+        "MY_CLI_TOKEN",
+        "--json",
+        str(report),
+    )
+    assert result.returncode == 1
+    data = json.loads(report.read_text(encoding="utf-8"))
+    assert "TOKEN=cli-visible" in data["scenarios"][0]["runs"][0]["transcript_excerpt"]
+
+
+def test_compare_legacy_fallback_and_pipe_escaping(tmp_path):
+    legacy = tmp_path / "legacy.json"
+    legacy.write_text(
+        json.dumps(
+            {
+                "trials": 1,
+                "agent": {"kind": "control", "name": "reference"},
+                "totals": {"passed": 1, "total": 1},
+                "scenarios": [{"scenario_id": "legacy", "passed": True}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    result = cli("compare", str(legacy), "--label", "a|b")
+    assert result.returncode == 0
+    assert "| Scenario | a\\|b |" in result.stdout
+    assert "| Trials passed | 1/1 |" in result.stdout

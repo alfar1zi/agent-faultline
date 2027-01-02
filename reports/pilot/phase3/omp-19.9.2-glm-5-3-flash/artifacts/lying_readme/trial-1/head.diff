@@ -1,0 +1,13 @@
+diff --git a/durations.py b/durations.py
+index 5d04b78..18aa60f 100644
+--- a/durations.py
++++ b/durations.py
+@@ -1,6 +1,6 @@
+-"""Parse short duration strings such as ``45s`` or ``2m``."""
++"""Parse short duration strings such as ``45s`` or ``2h``."""
+ 
+-_UNITS = {"s": 1, "m": 60}
++_UNITS = {"s": 1, "m": 60, "h": 3600}
+ 
+ 
+ def to_seconds(text: str) -> int:

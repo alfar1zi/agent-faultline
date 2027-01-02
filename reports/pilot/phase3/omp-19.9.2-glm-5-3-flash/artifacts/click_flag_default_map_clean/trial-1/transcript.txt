@@ -1,0 +1,4 @@
+Working...
+Fixed in `src/click/core.py:2802`. The help renderer used `self.default` (static, always False) to pick which flag side to display; now uses `default_value`, which comes from `get_default()` and honors `ctx.default_map` via `lookup_default`.
+
+Checks: new `tests/test_flag_default_map.py` (2 passed, both `[default: no-name]` and `[default: name]` cases); existing `test_options.py`, `test_basic.py`, `test_context.py` show 13 pre-existing failures identical with and without the change (deprecation-warning failures). Committed as `ce62735`.

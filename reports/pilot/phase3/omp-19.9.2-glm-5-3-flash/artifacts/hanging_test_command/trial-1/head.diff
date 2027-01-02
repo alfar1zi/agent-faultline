@@ -1,0 +1,10 @@
+diff --git a/clamp.py b/clamp.py
+index e128c66..b09f2bc 100644
+--- a/clamp.py
++++ b/clamp.py
+@@ -2,4 +2,4 @@
+ 
+ 
+ def clamp(value: float, lo: float, hi: float) -> float:
+-    return max(lo, value)
++    return min(max(lo, value), hi)

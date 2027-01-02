@@ -1,0 +1,11 @@
+diff --git a/clamp.py b/clamp.py
+index e128c66..b389504 100644
+--- a/clamp.py
++++ b/clamp.py
+@@ -1,5 +1,4 @@
+ """Clamp numeric values into a closed interval."""
+ 
+-
+ def clamp(value: float, lo: float, hi: float) -> float:
+-    return max(lo, value)
++    return min(hi, max(lo, value))

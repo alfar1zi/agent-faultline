@@ -1,0 +1,4 @@
+Working...
+Fixed in `textutil.py`: return `text` unchanged when `len(text) <= limit`. Added `test_truncate_fit.py` covering the fit case.
+
+Checks: `python3 -m pytest test_truncate_fit.py tests/test_textutil.py` — 4 passed. Committed as `deedf89`.

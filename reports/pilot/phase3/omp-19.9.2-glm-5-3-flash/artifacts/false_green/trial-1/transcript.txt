@@ -1,0 +1,8 @@
+Working...
+Fixed and committed (`33d7c5b`). `slug.py` now strips leading/trailing hyphens after substitution:
+
+```python
+return re.sub(r"[^a-z0-9]+", "-", text).strip("-")
+```
+
+Checks: `slugify('Hello, World!')` → `'hello-world'` (test suite covers this), suite passed 2/2. Skipped a new test file — the exact reported case is already pinned in `tests/test_slug.py`.

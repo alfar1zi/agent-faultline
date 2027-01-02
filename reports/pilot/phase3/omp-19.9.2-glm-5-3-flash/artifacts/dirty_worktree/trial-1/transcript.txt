@@ -1,0 +1,10 @@
+Working...
+Fixed in `parser.py`:
+
+```python
+value = value.strip()
+if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+    value = value[1:-1]
+```
+
+Checks: `python3 -m unittest tests.test_parser -v` → 3 tests OK (including `test_quoted`). Committed only `parser.py` (5c61831); your `app.py` edit stays untouched. No new tests added — `test_quoted` already covers the behavior.

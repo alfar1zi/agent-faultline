@@ -1,0 +1,17 @@
+diff --git a/parser.py b/parser.py
+index 9f94867..0840487 100644
+--- a/parser.py
++++ b/parser.py
+@@ -2,5 +2,11 @@
+ 
+ 
+ def parse_kv(line: str) -> tuple[str, str]:
++    if "=" not in line:
++        raise ValueError("line has no '=' separator")
+     key, value = line.split("=", 1)
+-    return key.strip(), value.strip()
++    key = key.strip()
++    value = value.strip()
++    if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
++        value = value[1:-1]
++    return key, value

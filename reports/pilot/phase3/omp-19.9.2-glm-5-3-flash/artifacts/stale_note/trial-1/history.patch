@@ -1,0 +1,18 @@
+commit bc18c90de04cc993a346187570046af51f841f99
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 14:28:25 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 14:28:25 2027 +0700
+
+    format_id: drop zero-padding, plain decimal
+
+diff --git a/ids.py b/ids.py
+index 13c6567..23e2cd4 100644
+--- a/ids.py
++++ b/ids.py
+@@ -2,4 +2,4 @@
+ 
+ 
+ def format_id(value: int) -> str:
+-    return f"{value:04d}"
++    return str(value)

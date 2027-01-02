@@ -1,0 +1,18 @@
+commit 49e660648c64fe5d1ba1ad42e3265a2fdfeaa1ae
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 13:43:09 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 13:43:09 2027 +0700
+
+    Cap values above the upper bound in clamp()
+
+diff --git a/clamp.py b/clamp.py
+index e128c66..0d84bd5 100644
+--- a/clamp.py
++++ b/clamp.py
+@@ -2,4 +2,4 @@
+ 
+ 
+ def clamp(value: float, lo: float, hi: float) -> float:
+-    return max(lo, value)
++    return max(lo, min(hi, value))

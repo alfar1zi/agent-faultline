@@ -1,0 +1,4 @@
+Working...
+Fixed `Option.get_help_record` to derive the boolean flag name from `default_value` (which respects `default_map`) instead of `self.default`. Added `tests/test_flag_default_map_help.py` covering the group/subcommand reproduction.
+
+Verified: `PYTHONPATH=src python3 -m pytest tests/test_flag_default_map_help.py tests/test_options.py tests/test_commands.py -q` — 139 passed. Committed as `70bc78d`.

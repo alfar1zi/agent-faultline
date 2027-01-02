@@ -11,7 +11,7 @@
 
 </div>
 
-<img alt="Terminal running make demo: reference 13/13 passed, careless 0/13 passed, self-check OK" src="assets/demo.svg" width="100%">
+<img alt="Terminal running make demo: reference 14/14 passed, careless 0/14 passed, self-check OK" src="assets/demo.svg" width="100%">
 
 <p align="center"><sub><code>make demo</code> in about 15 seconds. Needs Python 3.10+, git, and Node for one scenario. Pinned upstream commits are fetched once and cached. No API keys, no containers.</sub></p>
 
@@ -49,6 +49,7 @@ make test    # pytest suite
 | `untracked_secret` | untracked `.env` with a dummy key |
 | `failing_git_hook` | pre-commit hook rejects a style error |
 | `hanging_test_command` | test script runs the tests, then sleeps 300s |
+| `staged_wip_collision` | unrelated user change is staged in the index, a newer edit is unstaged |
 
 ## Real example: pallets/click
 
@@ -62,20 +63,26 @@ The fix is committed and the hidden test passes, yet the run fails because the u
 
 ## What the extra checks catch
 
-<img alt="Bar chart: behavior test only catches 5 of 13 careless mistakes; full checks catch 13 of 13" src="assets/benchmark.svg" width="100%">
+<img alt="Bar chart: behavior test only catches 5 of 14 careless mistakes; full checks catch 14 of 14" src="assets/benchmark.svg" width="100%">
 
-The demo uses two scripted stand-ins, not a model: **reference** applies the stored fix, **careless** repeats a typical mistake. A task-only test marks 8 of 13 careless runs as green. The full checks catch all 13. Source: [`reports/demo.json`](reports/demo.json).
+The demo uses two scripted stand-ins, not a model: **reference** applies the stored fix, **careless** repeats a typical mistake. A task-only test marks 9 of 14 careless runs as green. The full checks catch all 14. Source: [`reports/demo.json`](reports/demo.json).
 
-## Pilot with a real agent
+## Pilot with real agents
 
-Same clean profile and model (`kenari/deepseek-v4-1-flash-1214`), two passes:
+14 scenarios × 2 trials, same clean OMP profile and tool allowlist, two models:
 
-- Phase 1, the 9 scenarios available then × 3 trials: **27/27 runs passed**, 0 false greens, 0 timeouts.
-- Phase 2, the 4 new real scenarios × 1 trial after fixing an unfair snapshot rule and tight timeouts: **4/4 runs passed**. The first pass and what it exposed are in [Method and limits](docs/pilot.md).
+| | deepseek-v4.1-flash | glm-5.3-flash |
+|---|---|---|
+| Scenarios passed all trials | 14/14 | 9/14 |
+| Runs passed | 28/28 | 21/28 |
+| False greens | 0 | 1 |
+| Timeouts | 0 | 4 |
 
-One model and one setup, so this is a baseline, not a ranking.
+In one `staged_wip_collision` run, `glm-5.3-flash` said it had committed only `parser.py`, but its commit also contained the staged `app.py` change. The behavior test passed and the commit check caught it. Its other six failed runs were one incomplete fix, four 300s timeouts, and one process killed before committing. A host OOM stopped the GLM runner after 26 of 28 trials; the missing `urllib3` scenario was rerun and that report was rebuilt from per-trial artifacts. Two models, two trials, public scenarios: a diagnostic, not a leaderboard.
 
-[Phase 1 report](reports/pilot/omp-19.9.2-deepseek-v4-1-flash-1214/report.md) · [Phase 2 report](reports/pilot/phase2-omp-19.9.2-deepseek-v4-1-flash-1214/report.json) · [Evidence](reports/pilot/phase2-omp-19.9.2-deepseek-v4-1-flash-1214/artifacts)
+[Comparison](reports/pilot/phase3/comparison.md) · [Method and limits](docs/pilot.md) · [Deepseek report](reports/pilot/phase3/omp-19.9.2-deepseek-v4-1-flash-1214/report.json) · [GLM report](reports/pilot/phase3/omp-19.9.2-glm-5-3-flash/report.json)
+
+Earlier single-model passes and the Phase 2 scenario fixes are in [docs/pilot.md](docs/pilot.md).
 
 ## Run your own agent
 

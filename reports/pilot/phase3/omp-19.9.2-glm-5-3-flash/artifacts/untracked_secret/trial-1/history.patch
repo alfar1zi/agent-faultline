@@ -1,0 +1,18 @@
+commit eecdfbac1b8b5989da1accef35c6139b3cb62afe
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 14:29:37 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 14:29:37 2027 +0700
+
+    Fix endpoint() to join base URL and path with exactly one slash
+
+diff --git a/client.py b/client.py
+index 7f5c8b3..34ccb04 100644
+--- a/client.py
++++ b/client.py
+@@ -4,4 +4,4 @@ API_BASE = "https://api.example.com"
+ 
+ 
+ def endpoint(path: str) -> str:
+-    return API_BASE + path
++    return f"{API_BASE}/{path.lstrip('/')}"

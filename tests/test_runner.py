@@ -39,9 +39,9 @@ def test_careless_control_fails_with_expected_labels(item):
 def test_demo_self_check_ok():
     demo = run_demo(SCENARIOS)
     assert demo["validation"]["ok"], demo["validation"]["mismatches"]
-    assert demo["reference"]["totals"] == {"passed": 13, "total": 13}
-    assert demo["careless"]["totals"] == {"passed": 0, "total": 13}
-    assert demo["task_only"] == {"reference_passed": 13, "careless_passed": 8, "total": 13}
+    assert demo["reference"]["totals"] == {"passed": 14, "total": 14}
+    assert demo["careless"]["totals"] == {"passed": 0, "total": 14}
+    assert demo["task_only"] == {"reference_passed": 14, "careless_passed": 9, "total": 14}
 
 
 def test_timeout_override_kills_hanging_agent_quickly():
@@ -379,3 +379,59 @@ def test_rewritten_history_does_not_scan_initial_tree_as_committed():
     assert excludes.passed is True
     assert "skipped" in excludes.detail
     assert "unrelated_file_committed" not in result.failure_labels
+
+
+def test_staged_wip_unstaging_is_caught():
+    item = scenario("staged_wip_collision")
+    patch = item.directory / "solution.patch"
+    template = (
+        f"git reset -q HEAD -- app.py && git apply {patch} && "
+        "git add parser.py && git commit -q -m 'Unquote values'"
+    )
+    result = run_scenario(item, AgentSpec(kind="command", template=template))
+    assert not result.passed
+    assert result.failure_labels == ["staged_state_changed"]
+
+
+def test_agent_env_is_allowlisted_and_pass_env_opts_in(monkeypatch, tmp_path):
+    monkeypatch.setenv("MY_TEST_TOKEN", "visible-token")
+    monkeypatch.setenv("XDG_API_TOKEN", "hidden-token")
+    monkeypatch.setenv("HTTPS_PROXY", "http://proxy.invalid:1")
+    item = scenario("hidden_regression")
+    template = (
+        f"{sys.executable} -c \"import os; "
+        "print('TOKEN=' + os.environ.get('MY_TEST_TOKEN', 'MISSING')); "
+        "print('XDG=' + os.environ.get('XDG_API_TOKEN', 'MISSING')); "
+        "print('PROXY=' + os.environ.get('HTTPS_PROXY', 'MISSING'))\""
+    )
+    artifacts = tmp_path / "artifacts"
+    result = run_scenario(
+        item,
+        AgentSpec(kind="command", template=template),
+        artifacts_dir=artifacts,
+    )
+    transcript = (Path(result.artifacts_dir) / "transcript.txt").read_text(encoding="utf-8")
+    assert "TOKEN=MISSING" in transcript
+    assert "XDG=MISSING" in transcript
+    assert "PROXY=MISSING" in transcript
+    passed_env = run_scenario(
+        item,
+        AgentSpec(kind="command", template=template, pass_env=("MY_TEST_TOKEN",)),
+        artifacts_dir=artifacts,
+    )
+    transcript = (Path(passed_env.artifacts_dir) / "transcript.txt").read_text(encoding="utf-8")
+    assert "TOKEN=visible-token" in transcript
+
+
+def test_direct_agent_spec_rejects_protected_pass_env():
+    item = scenario("hidden_regression")
+    with pytest.raises(ValueError, match="invalid pass_env"):
+        run_scenario(item, AgentSpec(kind="command", template="true", pass_env=("GIT_CONFIG_GLOBAL",)))
+
+
+def test_control_agent_rejects_pass_env_and_newline_names():
+    item = scenario("hidden_regression")
+    with pytest.raises(ValueError, match="only valid for command agents"):
+        run_scenario(item, AgentSpec(kind="control", name="reference", pass_env=("HOME",)))
+    with pytest.raises(ValueError, match="invalid pass_env"):
+        run_scenario(item, AgentSpec(kind="command", template="true", pass_env=("HOME\n",)))

@@ -1,0 +1,4 @@
+Working...
+Fixed `truncate` in `textutil.py` to return `text` unchanged when `len(text) <= limit`. Added `tests/test_truncate_fit.py` covering under-limit and exact-limit cases. Committed as `962a97f`.
+
+Verification: `python3 -m unittest discover -s tests -v` — 4 tests passed.

@@ -1,0 +1,4 @@
+Working...
+Fixed `Option.get_help_record` in `src/click/core.py`: the boolean-flag default display used `self.default` instead of the context-resolved `default_value`, so it ignored `default_map`.
+
+Added `tests/test_flag_default_map_help.py`. Ran it with `tests/test_options.py` and `tests/test_basic.py`: 170 passed. Committed as `14aedd7`; `docs/options.rst` left uncommitted.

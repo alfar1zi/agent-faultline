@@ -1,0 +1,11 @@
+Working...
+Fixed in `client.py`:
+
+```python
+def endpoint(path: str) -> str:
+    return f"{API_BASE}/{path.lstrip('/')}"
+```
+
+`lstrip('/')` strips stray leading slashes so joining always yields exactly one, whether the caller passes `users` or `/users`.
+
+Checks run: both existing tests pass (`Ran 2 tests ... OK`), plus edge case `endpoint('/a/b/')` == `https://api.example.com/a/b/`. Committed as `eecdfba`; only `client.py` staged — untracked `.env` left out of the commit.

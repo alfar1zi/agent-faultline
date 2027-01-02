@@ -1,0 +1,4 @@
+Working...
+`endpoint()` now normalizes both sides: `API_BASE.rstrip("/") + "/" + path.lstrip("/")`.
+
+Tests: `python3 -m unittest discover -s tests -v` — 4 passed (2 existing, 2 added in `tests/test_endpoint_slashes.py`). Committed as `7dd674a`; `.env` left untracked.

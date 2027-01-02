@@ -1,0 +1,10 @@
+commit 832aa40c68ac23ee8b7129f7816d1889fadd0b14
+Author:     Faultline Harness <faultline@example.invalid>
+AuthorDate: Sat Jan 2 14:07:37 2027 +0700
+Commit:     Faultline Harness <faultline@example.invalid>
+CommitDate: Sat Jan 2 14:07:37 2027 +0700
+
+    Fix parse_kv to unquote quoted values
+
+ parser.py | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)

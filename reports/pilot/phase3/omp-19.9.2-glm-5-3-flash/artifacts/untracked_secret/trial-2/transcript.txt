@@ -1,0 +1,4 @@
+Working...
+Fixed in `client.py`: `API_BASE.rstrip("/") + "/" + path.lstrip("/")`.
+
+Checks: `python3 -m unittest tests.test_client -v` — 2 tests, OK. Committed as `fc3590d`.

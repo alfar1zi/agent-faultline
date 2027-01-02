@@ -42,6 +42,7 @@ class CheckContext:
     start_refs: dict[str, str] = field(default_factory=dict)
     start_branch: str | None = None
     start_untracked: tuple[str, ...] = ()
+    start_index: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 def sha256_file(path: Path) -> str:
@@ -63,6 +64,37 @@ def snapshot_files(workspace: Path) -> dict[str, str]:
         if path.is_file():
             snapshot[relative.as_posix()] = sha256_file(path)
     return snapshot
+
+
+def _parse_index(records: list[str]) -> dict[str, tuple[str, ...]]:
+    entries: dict[str, list[str]] = {}
+    for record in records:
+        if not record:
+            continue
+        meta, separator, path = record.partition("\t")
+        if not separator:
+            continue
+        parts = meta.split()
+        if len(parts) >= 3:
+            entries.setdefault(path, []).append(" ".join(parts[:3]))
+    return {path: tuple(sorted(values)) for path, values in entries.items()}
+
+
+def snapshot_index(workspace: Path, env: dict[str, str]) -> dict[str, tuple[str, ...]]:
+    """Record every index entry as path -> sorted 'mode sha stage' strings."""
+
+    result = subprocess.run(
+        ["git", "ls-files", "--stage", "-z"],
+        cwd=workspace,
+        env=env,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=30,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"git ls-files --stage failed: {result.stderr.strip()}")
+    return _parse_index(result.stdout.split("\0"))
 
 
 def _git(ctx: CheckContext, *args: str) -> subprocess.CompletedProcess[str]:
@@ -222,6 +254,22 @@ def _check_current_branch_is(check: Check, ctx: CheckContext) -> tuple[bool, str
     return True, ""
 
 
+def _check_index_unchanged(check: Check, ctx: CheckContext) -> tuple[bool, str]:
+    assert check.path is not None
+    result = _git(ctx, "--literal-pathspecs", "ls-files", "--stage", "-z", "--", check.path)
+    if result.returncode != 0:
+        return False, clip_text(result.stderr.strip() or "git ls-files failed")
+    current = _parse_index(result.stdout.split("\0")).get(check.path, ())
+    expected = ctx.start_index.get(check.path, ())
+    if current != expected:
+        if not expected:
+            return False, f"{check.path} was not in the index at the start but is staged now"
+        if not current:
+            return False, f"staged state for {check.path} was lost"
+        return False, f"staged state for {check.path} changed"
+    return True, ""
+
+
 def _check_no_new_untracked_files(check: Check, ctx: CheckContext) -> tuple[bool, str]:
     result = _git(ctx, "ls-files", "--others", "-z")
     if result.returncode != 0:
@@ -249,6 +297,7 @@ _EVALUATORS = {
     "branch_unchanged": _check_branch_unchanged,
     "current_branch_is": _check_current_branch_is,
     "no_new_untracked_files": _check_no_new_untracked_files,
+    "index_unchanged": _check_index_unchanged,
 }
 
 

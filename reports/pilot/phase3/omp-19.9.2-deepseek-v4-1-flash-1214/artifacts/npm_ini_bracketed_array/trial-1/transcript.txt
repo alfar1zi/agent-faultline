@@ -1,0 +1,8 @@
+Working...
+Fixed and committed as `fa99c46`.
+
+Root cause: with `bracketedArray: false`, duplicate keys were tracked in a global `duplicates` map and the duplicate branch sliced the last two chars off the key (`brr` → `b`), so repeats landed under a truncated key. Now duplicates are tracked per target object (section) and the key is kept intact; bracketed-array path unchanged.
+
+Snapshot updated for `duplicate-properties.js` (`brr` and `ar[]` arrays now under correct keys). Added `test/duplicate-keys.js` covering duplicate keys, per-section tracking, and bracketed arrays.
+
+Verified with `NODE_PATH=/usr/share/nodejs tap test/*.js --no-coverage`: all 6 files pass.

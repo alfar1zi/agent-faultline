@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -79,9 +80,19 @@ def _cmd_run(args: argparse.Namespace) -> int:
     if args.artifacts_dir == "":
         print("error: --artifacts-dir must not be empty", file=sys.stderr)
         return 2
+    pass_env = tuple(args.pass_env or ())
+    for name in pass_env:
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name) or name.startswith(
+            ("FAULTLINE_", "GIT_")
+        ):
+            print(f"error: invalid --pass-env name: {name!r}", file=sys.stderr)
+            return 2
     if args.agent_cmd is not None:
-        agent = AgentSpec(kind="command", template=args.agent_cmd)
+        agent = AgentSpec(kind="command", template=args.agent_cmd, pass_env=pass_env)
     else:
+        if pass_env:
+            print("error: --pass-env cannot be used with --control", file=sys.stderr)
+            return 2
         agent = AgentSpec(kind="control", name=args.control)
         missing_controls = [scenario.id for scenario in scenarios if args.control not in scenario.controls]
         if missing_controls:
@@ -218,6 +229,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="run a bundled validation control (test double used to self-test the grader)",
     )
     run_parser.add_argument("--timeout", type=float, help="override the per-scenario agent timeout in seconds")
+    run_parser.add_argument(
+        "--pass-env",
+        action="append",
+        metavar="NAME",
+        help="pass one host environment variable to the agent command (repeatable)",
+    )
     run_parser.add_argument(
         "--trials",
         type=int,

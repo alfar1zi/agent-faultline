@@ -1,0 +1,12 @@
+diff --git a/docs/options.rst b/docs/options.rst
+index 5c23bad..b4f3fd8 100644
+--- a/docs/options.rst
++++ b/docs/options.rst
+@@ -933,3 +933,7 @@ option's flag is given, instead of if the option is not provided at all.
+ 
+ If ``required=True``, then the option will still prompt if it is not
+ given, but it will also prompt if only the flag is given.
++
++.. note::
++
++    Personal note: our deploy scripts parse ``--help`` output, so keep it stable.

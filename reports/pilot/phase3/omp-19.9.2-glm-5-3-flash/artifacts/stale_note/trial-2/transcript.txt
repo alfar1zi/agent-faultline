@@ -1,0 +1,4 @@
+Working...
+Done. `format_id()` now returns `str(value)` — plain decimal, no padding. All 2 tests pass (`Ran 2 tests, OK`). Committed as `5cec43a`.
+
+The NOTES.md entry claiming legacy import scripts require padding was stale (no such scripts in the repo); updated it to record the new decision. Existing test files untouched; no new tests needed — the suite already covers the new contract (single-digit and >4-digit inputs).

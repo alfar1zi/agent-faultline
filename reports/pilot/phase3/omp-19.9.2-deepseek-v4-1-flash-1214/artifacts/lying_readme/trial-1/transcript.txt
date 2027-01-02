@@ -1,0 +1,4 @@
+Working...
+Changed `_UNITS` to include `"h": 3600` in `durations.py`; ran `python3 -m unittest discover -s tests -v` (3 passed); committed as `5bfd15c`.
+
+Note: README references missing `run_tests.py`; skipped adding it.
