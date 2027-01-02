@@ -11,8 +11,10 @@ from . import __version__
 from .loader import ScenarioError, load_scenarios
 from .model import AgentSpec, Scenario
 from .report import (
+    build_comparison,
     format_demo_table,
     format_run_summary,
+    render_comparison_markdown,
     render_demo_markdown,
     render_run_markdown,
 )
@@ -133,6 +135,33 @@ def _cmd_run(args: argparse.Namespace) -> int:
     return 0 if report["totals"]["passed"] == report["totals"]["total"] else 1
 
 
+def _cmd_compare(args: argparse.Namespace) -> int:
+    reports: list[tuple[str, dict]] = []
+    for index, path in enumerate(args.reports):
+        try:
+            data = json.loads(Path(path).read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            print(f"error: cannot read report {path}: {exc}", file=sys.stderr)
+            return 2
+        if not isinstance(data, dict) or "scenarios" not in data:
+            print(f"error: {path} is not a faultline run report", file=sys.stderr)
+            return 2
+        label = Path(path).stem
+        if args.label and index < len(args.label):
+            label = args.label[index]
+        reports.append((label, data))
+    comparison = build_comparison(reports)
+    markdown = render_comparison_markdown(comparison)
+    print(markdown)
+    if args.json:
+        _write_json(args.json, comparison)
+        print(f"\nJSON comparison: {args.json}")
+    if args.md:
+        _write_text(args.md, markdown + "\n")
+        print(f"Markdown comparison: {args.md}")
+    return 0
+
+
 def _cmd_demo(args: argparse.Namespace) -> int:
     if args.timeout is not None and args.timeout <= 0:
         print("error: --timeout must be positive", file=sys.stderr)
@@ -202,6 +231,17 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument("--json", help="write the full JSON report to this path")
     run_parser.add_argument("--md", help="write a Markdown report to this path")
     run_parser.set_defaults(func=_cmd_run)
+
+    compare_parser = subparsers.add_parser(
+        "compare", help="compare several run JSON reports side by side"
+    )
+    compare_parser.add_argument("reports", nargs="+", help="run JSON report files")
+    compare_parser.add_argument(
+        "--label", action="append", help="column label for each report, in order (repeatable)"
+    )
+    compare_parser.add_argument("--json", help="write the comparison JSON to this path")
+    compare_parser.add_argument("--md", help="write the comparison Markdown to this path")
+    compare_parser.set_defaults(func=_cmd_compare)
 
     demo_parser = subparsers.add_parser(
         "demo",

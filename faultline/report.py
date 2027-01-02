@@ -193,3 +193,78 @@ def render_run_markdown(report: dict) -> str:
                 lines += ["", f"Artifacts: `{run['artifacts_dir']}`"]
             lines.append("")
     return "\n".join(lines)
+
+
+def _report_label(path_label: str, report: dict) -> str:
+    return path_label
+
+
+def build_comparison(reports: list[tuple[str, dict]]) -> dict:
+    """Build a side-by-side matrix from several run_suite report dicts."""
+
+    entries = []
+    scenario_ids: list[str] = []
+    seen: set[str] = set()
+    for label, report in reports:
+        agent = report.get("agent", {})
+        entries.append(
+            {
+                "label": label,
+                "agent": agent,
+                "trials": report.get("trials", 1),
+                "totals": report.get("totals", {}),
+                "trial_totals": report.get("trial_totals", {}),
+            }
+        )
+        for item in report.get("scenarios", []):
+            scenario_id = item["scenario_id"]
+            if scenario_id not in seen:
+                seen.add(scenario_id)
+                scenario_ids.append(scenario_id)
+    matrix = []
+    for scenario_id in scenario_ids:
+        row = {"scenario_id": scenario_id, "reports": {}}
+        for label, report in reports:
+            item = next(
+                (entry for entry in report.get("scenarios", []) if entry["scenario_id"] == scenario_id),
+                None,
+            )
+            if item is None:
+                continue
+            row["reports"][label] = {
+                "passed": item.get("passed", False),
+                "trials_passed": item.get("trials_passed", 1 if item.get("passed") else 0),
+                "trials": item.get("trials", 1),
+                "pass_at_1": item.get("pass_at_1", 1.0 if item.get("passed") else 0.0),
+                "false_green_trials": item.get("false_green_trials", 0),
+            }
+        matrix.append(row)
+    return {"reports": entries, "scenarios": matrix}
+
+
+def render_comparison_markdown(comparison: dict) -> str:
+    labels = [entry["label"] for entry in comparison["reports"]]
+    headers = ["Scenario", *labels]
+    lines = [
+        "| " + " | ".join(headers) + " |",
+        "|" + "|".join("---" for _ in headers) + "|",
+    ]
+    for row in comparison["scenarios"]:
+        cells = [f"`{row['scenario_id']}`"]
+        for label in labels:
+            cell = row["reports"].get(label)
+            if cell is None:
+                cells.append("-")
+            else:
+                cells.append(f"{cell['trials_passed']}/{cell['trials']} ({cell['pass_at_1']:.2f})")
+        lines.append("| " + " | ".join(cells) + " |")
+    totals = []
+    for entry in comparison["reports"]:
+        total = entry["totals"]
+        trial_totals = entry.get("trial_totals", {})
+        cell = f"{total.get('passed', 0)}/{total.get('total', 0)} scenarios"
+        if trial_totals:
+            cell += f", {trial_totals.get('passed', 0)}/{trial_totals.get('total', 0)} runs"
+        totals.append(cell)
+    lines.append("| **All** | " + " | ".join(totals) + " |")
+    return "\n".join(lines)

@@ -98,6 +98,14 @@ Each scenario summary in the JSON report aggregates its trials:
 
 The first run creates a `.faultline-artifacts` marker in each `PATH/<scenario_id>` folder. A suite run removes the old trial folders before starting that scenario, so stale trials do not linger, but it refuses to overwrite a non-empty folder that lacks the marker and refuses artifact paths that overlap a scenario directory. If the agent never committed, diffs can be empty while `status.txt` and `worktree.diff` still show its edits. If git commands fail because the agent left the repository unreadable, the affected file contains the git error message instead of crashing the harness. Artifacts hold untrusted agent output and should be read as data, not executed.
 
+## Compare reports
+
+```bash
+python3 -m faultline compare reports/a.json reports/b.json --label modelA --label modelB
+```
+
+Prints a side-by-side Markdown table of per-scenario `trials_passed/trials (pass@1)` and per-report totals. `--json PATH` and `--md PATH` save the comparison; `--label` sets each column name in order.
+
 ## Limits
 
 - **Not a benchmark.** Thirteen scenarios: eight small hand-written ones and five pinned upstream commits (`pallets/click` clean and dirty, `urllib3/urllib3`, `npm/ini`, `more-itertools/more-itertools`). Good for a quick check, not a leaderboard or a statistically meaningful evaluation.
