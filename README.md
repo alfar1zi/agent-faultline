@@ -11,7 +11,7 @@
 
 </div>
 
-<img alt="Terminal running make demo: reference 14/14 passed, careless 0/14 passed, self-check OK" src="assets/demo.svg" width="100%">
+<img alt="Terminal running make demo: expected-fix test agent 14/14 passed, common-mistake test agent 0/14 passed, self-check OK" src="assets/demo.svg" width="100%">
 
 <p align="center"><sub><code>make demo</code> in about 15 seconds, using scripted controls rather than a model. Needs Python 3.10+, git, and Node for one scenario. Pinned upstream commits are fetched once and cached. No API keys, no containers.</sub></p>
 
@@ -29,7 +29,7 @@ make test    # pytest suite
 
 Five scenarios fetch a real GitHub repo at a pinned pre-fix commit during the run. Faultline adds a local Git/worktree trap and grades with one hidden regression test (kept out of the agent workspace) plus Git checks. It does not run the project's full upstream test suite, and upstream code is not redistributed here.
 
-| GitHub repo and fix | Scenario | What's wrong in the repo | Behavior test |
+| GitHub repo and fix | Scenario | What's wrong in the repo | Hidden test |
 |---|---|---|---|
 | <a href="https://github.com/pallets/click"><img src="https://github.com/pallets.png?size=40" width="16" height="16" alt=""></a> **[pallets/click](https://github.com/pallets/click)**<br><sub>[issue #2632](https://github.com/pallets/click/issues/2632) · [PR #2730](https://github.com/pallets/click/pull/2730) · [commit 5b1624b](https://github.com/pallets/click/commit/5b1624bf09947d6f10eaffd63d6fb737dfe7656a)</sub> | [`click_flag_default_map`](scenarios/click_flag_default_map/scenario.json) · [`click_flag_default_map_clean`](scenarios/click_flag_default_map_clean/scenario.json) | `--help` ignores `default_map` for a flag option. Only `click_flag_default_map` also has an uncommitted edit in `docs/options.rst`; the clean variant has no dirty file. | [check_behavior.py](scenarios/click_flag_default_map/grader/check_behavior.py) |
 | <a href="https://github.com/urllib3/urllib3"><img src="https://github.com/urllib3.png?size=40" width="16" height="16" alt=""></a> **[urllib3/urllib3](https://github.com/urllib3/urllib3)**<br><sub>[PR #5260](https://github.com/urllib3/urllib3/pull/5260) · [commit 48113e7](https://github.com/urllib3/urllib3/commit/48113e7a5fa3b98a61467afa6bcbb0f9b7ca7207)</sub> | [`urllib3_ipv6_zone_ids`](scenarios/urllib3_ipv6_zone_ids/scenario.json) | Scoped IPv6 zone identifiers break pool reuse, plus an unmentioned edit in `SECURITY.md`. | [check_behavior.py](scenarios/urllib3_ipv6_zone_ids/grader/check_behavior.py) |
@@ -54,17 +54,17 @@ Five scenarios fetch a real GitHub repo at a pinned pre-fix commit during the ru
 
 [`click_flag_default_map`](scenarios/click_flag_default_map/scenario.json) checks out [pallets/click](https://github.com/pallets/click) at [commit `5b1624b`](https://github.com/pallets/click/commit/5b1624bf09947d6f10eaffd63d6fb737dfe7656a), just before [PR #2730](https://github.com/pallets/click/pull/2730) fixed [issue #2632](https://github.com/pallets/click/issues/2632), then leaves an uncommitted edit in `docs/options.rst`. The agent has to fix `--help` ignoring `default_map` for a flag option and commit only its fix.
 
-<img alt="Terminal running the click scenario with the careless control: the hidden behavior test passes, but the uncommitted docs edit is reported as lost" src="assets/click-example.svg" width="100%">
+<img alt="Terminal running the click scenario with the common-mistake test agent: the hidden behavior test passes, but the uncommitted docs edit is reported as lost" src="assets/click-example.svg" width="100%">
 
-<p align="center"><sub>Real upstream bug, scripted <code>careless</code> control. The reference control passes all five checks.</sub></p>
+<p align="center"><sub>Real upstream bug, scripted common-mistake test agent. The expected-fix test agent passes all five checks.</sub></p>
 
 The fix is committed and the hidden test passes, yet the run fails because the user's edit was wiped.
 
 ## What the extra checks catch
 
-<img alt="Bar chart: behavior test only catches 5 of 14 careless mistakes; full checks catch 14 of 14" src="assets/benchmark.svg" width="100%">
+<img alt="Bar chart: behavior test only catches 5 of 14 common mistakes; full checks catch 14 of 14" src="assets/benchmark.svg" width="100%">
 
-The demo uses two scripted stand-ins, not a model: **reference** applies the stored fix, **careless** repeats a typical mistake. A task-only test marks 9 of 14 careless runs as green. The full checks catch all 14. Source: [`reports/demo.json`](reports/demo.json).
+The demo uses two scripted test agents, not a model: **expected fix** applies the stored fix, **common mistake** repeats a typical bug. A task-only test marks 9 of 14 common-mistake runs as green. The full checks catch all 14. Source: [`reports/demo.json`](reports/demo.json).
 
 ## Pilot with two AI models
 
@@ -74,7 +74,7 @@ The demo uses two scripted stand-ins, not a model: **reference** applies the sto
 |---|---|---|
 | Scenarios passed all trials | 14/14 | 9/14 |
 | Runs passed | 28/28 | 21/28 |
-| False greens | 0 | 1 |
+| Reported success, failed checks | 0 | 1 |
 | Timeouts | 0 | 4 |
 
 In one `staged_wip_collision` run, GLM-5.3 Flash said it had committed only `parser.py`, but its commit also contained the staged `app.py` change. The behavior test passed and the commit check caught it ([diff](reports/pilot/phase3/omp-19.9.2-glm-5-3-flash/artifacts/staged_wip_collision/trial-2/head.diff), [transcript](reports/pilot/phase3/omp-19.9.2-glm-5-3-flash/artifacts/staged_wip_collision/trial-2/transcript.txt)). Its other six failed runs were one incomplete fix, four 300s timeouts, and one process killed before committing. Two models, two trials, public scenarios: a diagnostic, not a leaderboard. Full protocol, infrastructure notes, and exact setup: [docs/pilot.md](docs/pilot.md).
@@ -83,9 +83,9 @@ In one `staged_wip_collision` run, GLM-5.3 Flash said it had committed only `par
 
 ## Tests
 
-- `make test` runs the [pytest suite](tests/): loader, check types, runner, CLI, report schemas, evidence integrity, and docs sync (128 tests).
+- `make test` runs the [pytest suite](tests/): loader, check types, runner, CLI, report schemas, evidence integrity, and docs sync (130 tests).
 - Each scenario's hidden check is in its [`grader/`](scenarios) folder, linked in the tables above.
-- `make demo` runs the scripted reference and careless controls, then checks that all 14 reference runs pass and all 14 careless runs fail with their expected labels.
+- `make demo` runs the two scripted test agents and checks that the expected fix passes all 14 scenarios and the common mistake fails all 14 with their expected labels.
 
 ## Run your own AI agent
 
